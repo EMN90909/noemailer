@@ -1,0 +1,28 @@
+import "std/bytes"
+import "../src/noemailer/mime.noqeri"
+import "../src/noemailer/validate.noqeri"
+import "../src/noemailer/smtp.noqeri"
+
+function main(): int {
+    let from: [u8; 17] = [97 as u8,108 as u8,105 as u8,99 as u8,101 as u8,64 as u8,101 as u8,120 as u8,97 as u8,109 as u8,112 as u8,108 as u8,101 as u8,46 as u8,99 as u8,111 as u8,109 as u8]
+    let to: [u8; 15] = [98 as u8,111 as u8,98 as u8,64 as u8,101 as u8,120 as u8,97 as u8,109 as u8,112 as u8,108 as u8,101 as u8,46 as u8,99 as u8,111 as u8,109 as u8]
+    let subject: [u8; 2] = [72 as u8,105 as u8]
+    let body: [u8; 8] = [72 as u8,101 as u8,108 as u8,108 as u8,111 as u8,10 as u8,46 as u8,88 as u8]
+    let output: [u8; 1024]
+    let count: isize = noemailer_mime_build(slice(from), slice(to), slice(subject), slice(body), slice(output))
+    if count <= 0 as isize { return 1 }
+    let dot: [u8; 3] = [13 as u8,10 as u8,46 as u8]
+    let doubled: [u8; 4] = [13 as u8,10 as u8,46 as u8,46 as u8]
+    let view: []u8 = slice(&output[0 as usize], count as usize)
+    if nqBytesIndexOfSlice(view, slice(doubled)) < 0 as isize { return 2 }
+    if nqBytesIndexOfSlice(view, slice(dot)) < 0 as isize { return 3 }
+    let input: [u8; 1] = [102 as u8]
+    let encoded: [u8; 8]
+    let encodedCount: isize = noemailer_base64_encode(slice(input), slice(encoded))
+    if encodedCount != 4 as isize { return 4 }
+    if encoded[0] != 90 as u8 || encoded[1] != 103 as u8 || encoded[2] != 61 as u8 || encoded[3] != 61 as u8 { return 5 }
+    print("Noemailer MIME and Base64 tests passed")
+    return 0
+}
+
+print(main())

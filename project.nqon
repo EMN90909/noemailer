@@ -1,0 +1,5 @@
+name = noemailer
+version = "0.1.0"
+edition = "2026"
+entry = src/main.noqeri
+profile = release

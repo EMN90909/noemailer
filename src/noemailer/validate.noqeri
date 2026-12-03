@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+module noemailer.validate
+
+export function noemailer_ascii_alpha(c: u8): bool {
+    return (c >= 65 as u8 && c <= 90 as u8) || (c >= 97 as u8 && c <= 122 as u8)
+}
+
+export function noemailer_ascii_digit(c: u8): bool {
+    return c >= 48 as u8 && c <= 57 as u8
+}
+
+export function noemailer_header_safe(value: []u8): bool {
+    if len(value) == 0 as usize { return false }
+    let i: usize = 0 as usize
+    while i < len(value) {
+        let c: u8 = value[i]
+        if c < 32 as u8 || c > 126 as u8 { return false }
+        i = i + 1 as usize
+    }
+    return true
+}
+
+// Deliberately conservative ASCII mailbox validation. Internationalized
+// addresses require SMTPUTF8 and are rejected until that extension is added.
+export function noemailer_email_valid(value: []u8): bool {
+    if len(value) < 5 as usize || len(value) > 254 as usize { return false }
+    let at: isize = -1 as isize
+    let i: usize = 0 as usize
+    while i < len(value) {
+        let c: u8 = value[i]
+        if c == 64 as u8 {
+            if at >= 0 as isize { return false }
+            at = i as isize
+        }
+        if c > 127 as u8 || c <= 32 as u8 || c == 60 as u8 || c == 62 as u8 || c == 44 as u8 || c == 59 as u8 || c == 58 as u8 || c == 92 as u8 || c == 34 as u8 { return false }
+        i = i + 1 as usize
+    }
+    if at <= 0 as isize || at >= (len(value) - 1 as usize) as isize { return false }
+    let localEnd: usize = at as usize
+    if value[0 as usize] == 46 as u8 || value[localEnd - 1 as usize] == 46 as u8 { return false }
+    if value[localEnd + 1 as usize] == 46 as u8 || value[len(value) - 1 as usize] == 46 as u8 { return false }
+    let localIndex: usize = 1 as usize
+    while localIndex < localEnd {
+        let c: u8 = value[localIndex]
+        if c == 46 as u8 && value[localIndex - 1 as usize] == 46 as u8 { return false }
+        let allowed: bool = noemailer_ascii_alpha(c) || noemailer_ascii_digit(c) || c == 46 as u8 || c == 95 as u8 || c == 37 as u8 || c == 43 as u8 || c == 45 as u8
+        if !allowed { return false }
+        localIndex = localIndex + 1 as usize
+    }
+    let domainStart: usize = localEnd + 1 as usize
+    let domainLength: usize = len(value) - domainStart
+    if domainLength < 3 as usize { return false }
+    let hasDot: bool = false
+    let labelLength: usize = 0 as usize
+    let j: usize = domainStart
+    while j < len(value) {
+        let c: u8 = value[j]
+        if c == 46 as u8 {
+            if labelLength == 0 as usize || labelLength > 63 as usize || value[j - 1 as usize] == 45 as u8 { return false }
+            hasDot = true
+            labelLength = 0 as usize
+        } else {
+            if !(noemailer_ascii_alpha(c) || noemailer_ascii_digit(c) || c == 45 as u8) { return false }
+            if labelLength == 0 as usize && c == 45 as u8 { return false }
+            labelLength = labelLength + 1 as usize
+        }
+        j = j + 1 as usize
+    }
+    if !hasDot || labelLength == 0 as usize || labelLength > 63 as usize || value[len(value) - 1 as usize] == 45 as u8 { return false }
+    return true
+}
+
+export function noemailer_body_valid(value: []u8): bool {
+    if len(value) > 12000 as usize { return false }
+    let i: usize = 0 as usize
+    while i < len(value) {
+        let c: u8 = value[i]
+        if c == 0 as u8 || (c < 32 as u8 && c != 9 as u8 && c != 10 as u8 && c != 13 as u8) { return false }
+        i = i + 1 as usize
+    }
+    return true
+}
