@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Full message example boundary.
-import "../src/noemailer/mime.noqeri"
+import "../src/mime-funcs/index.noqeri"
 function main(): int { print("Use noemailer_mime_build to serialize a plain-text message") return 0 }
 print(main())

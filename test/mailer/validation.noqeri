@@ -1,4 +1,4 @@
-import "../src/noemailer/validate.noqeri"
+import "../../src/mailer/index.noqeri"
 
 function require(ok: bool, code: int): int {
     if !ok { return code }

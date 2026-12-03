@@ -1,6 +1,0 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-// Address-list and mailbox parsing.
-// This module boundary is reserved for the Noqeri implementation.
-module noemailer.addressparser
-
-export function noemailer_addressparser_module_version(): int { return 1 }

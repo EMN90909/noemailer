@@ -1,6 +1,28 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Base64 encoding and decoding.
-// This module boundary is reserved for the Noqeri implementation.
 module noemailer.base64
+
+export function noemailer_base64_encode(input: []u8, output: []u8): isize {
+    let alphabet: [u8; 64] = [65 as u8,66 as u8,67 as u8,68 as u8,69 as u8,70 as u8,71 as u8,72 as u8,73 as u8,74 as u8,75 as u8,76 as u8,77 as u8,78 as u8,79 as u8,80 as u8,81 as u8,82 as u8,83 as u8,84 as u8,85 as u8,86 as u8,87 as u8,88 as u8,89 as u8,90 as u8,97 as u8,98 as u8,99 as u8,100 as u8,101 as u8,102 as u8,103 as u8,104 as u8,105 as u8,106 as u8,107 as u8,108 as u8,109 as u8,110 as u8,111 as u8,112 as u8,113 as u8,114 as u8,115 as u8,116 as u8,117 as u8,118 as u8,119 as u8,120 as u8,121 as u8,122 as u8,48 as u8,49 as u8,50 as u8,51 as u8,52 as u8,53 as u8,54 as u8,55 as u8,56 as u8,57 as u8,43 as u8,47 as u8]
+    let used: usize = 0 as usize
+    let i: usize = 0 as usize
+    while i < len(input) {
+        if used + 4 as usize > len(output) { return -1 as isize }
+        let a: u32 = input[i] as u32
+        let hasB: bool = i + 1 as usize < len(input)
+        let hasC: bool = i + 2 as usize < len(input)
+        let b: u32 = 0 as u32
+        let c: u32 = 0 as u32
+        if hasB { b = input[i + 1 as usize] as u32 }
+        if hasC { c = input[i + 2 as usize] as u32 }
+        output[used] = alphabet[(a / 4 as u32) as usize]
+        output[used + 1 as usize] = alphabet[((a % 4 as u32) * 16 as u32 + b / 16 as u32) as usize]
+        if hasB { output[used + 2 as usize] = alphabet[((b % 16 as u32) * 4 as u32 + c / 64 as u32) as usize] } else { output[used + 2 as usize] = 61 as u8 }
+        if hasC { output[used + 3 as usize] = alphabet[(c % 64 as u32) as usize] } else { output[used + 3 as usize] = 61 as u8 }
+        used = used + 4 as usize
+        i = i + 3 as usize
+    }
+    return used as isize
+}
+
 
 export function noemailer_base64_module_version(): int { return 1 }

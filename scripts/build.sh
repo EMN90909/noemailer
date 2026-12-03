@@ -2,9 +2,11 @@
 set -eu
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-noqeri check src/main.noqeri
-noqeri check src/noemailer/smtp.noqeri
-noqeri check test/addressparser/validation.noqeri
-noqeri check test/mime-node/mime.noqeri
+for source in $(find src -type f -name '*.noqeri' | sort); do
+    noqeri check "$source"
+done
+for example in $(find examples -type f -name '*.noqeri' | sort); do
+    noqeri check "$example"
+done
 mkdir -p build
-noqeri build-exe src/main.noqeri build/noemailer --backend=c --static
+noqeri build-exe src/nodemailer.noqeri build/noemailer --backend=c --static

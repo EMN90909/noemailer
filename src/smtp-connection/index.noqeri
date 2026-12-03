@@ -1,6 +1,0 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-// SMTP protocol connection state machine.
-// This module boundary is reserved for the Noqeri implementation.
-module noemailer.smtp_connection
-
-export function noemailer_smtp_connection_module_version(): int { return 1 }

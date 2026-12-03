@@ -1,7 +1,8 @@
 import "std/bytes"
-import "../../src/noemailer/mime.noqeri"
-import "../../src/noemailer/validate.noqeri"
-import "../../src/noemailer/smtp.noqeri"
+import "../../src/mime-funcs/index.noqeri"
+import "../../src/mailer/index.noqeri"
+import "../../src/smtp-transport/index.noqeri"
+import "../../src/base64/index.noqeri"
 
 function main(): int {
     let from: [u8; 17] = [97 as u8,108 as u8,105 as u8,99 as u8,101 as u8,64 as u8,101 as u8,120 as u8,97 as u8,109 as u8,112 as u8,108 as u8,101 as u8,46 as u8,99 as u8,111 as u8,109 as u8]

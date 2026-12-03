@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Custom SMTP authentication example boundary.
-import "../src/noemailer/smtp.noqeri"
+import "../src/smtp-transport/index.noqeri"
 function main(): int { print("Configure an SMTP auth provider in Noqeri") return 0 }
 print(main())

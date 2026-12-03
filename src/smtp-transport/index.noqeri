@@ -1,6 +1,164 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// SMTP delivery transport.
-// This module boundary is reserved for the Noqeri implementation.
 module noemailer.smtp_transport
 
-export function noemailer_smtp_transport_module_version(): int { return 1 }
+import "std/tls"
+import "../mailer/index.noqeri"
+import "../mime-funcs/index.noqeri"
+import "../base64/index.noqeri"
+
+record NoemailerSmtpConfig {
+    host: string
+    port: u32
+    timeoutMillis: i64
+    username: []u8
+    password: []u8
+    ehloName: []u8
+}
+
+function smtp_write(session: usize, bytes: []u8): bool {
+    return tls_write_all(session, bytes) == len(bytes) as isize
+}
+
+function smtp_read_line(session: usize, output: []u8): isize {
+    let used: usize = 0 as usize
+    while used < len(output) {
+        let one: [u8; 1]
+        let count: isize = tls_read(session, slice(one))
+        if count <= 0 as isize { return -1 as isize }
+        if one[0] == 10 as u8 { return used as isize }
+        if one[0] != 13 as u8 {
+            output[used] = one[0]
+            used = used + 1 as usize
+        }
+    }
+    return -2 as isize
+}
+
+function smtp_line_code(line: []u8): int {
+    if len(line) < 3 as usize { return -1 }
+    if line[0] < 48 as u8 || line[0] > 57 as u8 || line[1] < 48 as u8 || line[1] > 57 as u8 || line[2] < 48 as u8 || line[2] > 57 as u8 { return -1 }
+    return ((line[0] - 48 as u8) as int * 100) + ((line[1] - 48 as u8) as int * 10) + (line[2] - 48 as u8) as int
+}
+
+function smtp_expect(session: usize, expected: int): bool {
+    let line: [u8; 512]
+    let more: bool = true
+    let attempts: int = 0
+    while more && attempts < 20 {
+        let count: isize = smtp_read_line(session, slice(line))
+        if count < 4 as isize { return false }
+        if smtp_line_code(slice(line)) != expected { return false }
+        more = line[3] == 45 as u8
+        attempts = attempts + 1
+    }
+    return !more
+}
+
+function smtp_send_command(session: usize, prefix: []u8, value: []u8): bool {
+    let command: [u8; 1024]
+    let used: usize = 0 as usize
+    let i: usize = 0 as usize
+    while i < len(prefix) {
+        if used >= len(command) { return false }
+        command[used] = prefix[i]
+        used = used + 1 as usize
+        i = i + 1 as usize
+    }
+    let j: usize = 0 as usize
+    while j < len(value) {
+        if used >= len(command) - 2 as usize { return false }
+        command[used] = value[j]
+        used = used + 1 as usize
+        j = j + 1 as usize
+    }
+    command[used] = 13 as u8
+    command[used + 1 as usize] = 10 as u8
+    used = used + 2 as usize
+    return smtp_write(session, slice(&command[0 as usize], used))
+}
+
+
+function smtp_auth_plain(session: usize, username: []u8, password: []u8): bool {
+    let raw: [u8; 512]
+    let rawLength: usize = 0 as usize
+    if len(username) + len(password) + 2 as usize > len(raw) { return false }
+    raw[rawLength] = 0 as u8
+    rawLength = rawLength + 1 as usize
+    let i: usize = 0 as usize
+    while i < len(username) { raw[rawLength] = username[i] rawLength = rawLength + 1 as usize i = i + 1 as usize }
+    raw[rawLength] = 0 as u8
+    rawLength = rawLength + 1 as usize
+    let j: usize = 0 as usize
+    while j < len(password) { raw[rawLength] = password[j] rawLength = rawLength + 1 as usize j = j + 1 as usize }
+    let encoded: [u8; 700]
+    let encodedLength: isize = noemailer_base64_encode(slice(&raw[0 as usize], rawLength), slice(encoded))
+    if encodedLength < 0 as isize { return false }
+    let prefix: [u8; 11] = [65 as u8,85 as u8,84 as u8,72 as u8,32 as u8,80 as u8,76 as u8,65 as u8,73 as u8,78 as u8,32 as u8]
+    let command: [u8; 1024]
+    let used: usize = 0 as usize
+    let p: usize = 0 as usize
+    while p < len(prefix) { command[used] = prefix[p] used = used + 1 as usize p = p + 1 as usize }
+    let k: usize = 0 as usize
+    while k < encodedLength as usize { command[used] = encoded[k] used = used + 1 as usize k = k + 1 as usize }
+    command[used] = 13 as u8
+    command[used + 1 as usize] = 10 as u8
+    used = used + 2 as usize
+    if !smtp_write(session, slice(&command[0 as usize], used)) { return false }
+    return smtp_expect(session, 235)
+}
+
+export function noemailer_smtp_protocol_version(): int { return 1 }
+
+export function noemailer_smtp_send(config: NoemailerSmtpConfig, from: []u8, to: []u8, subject: []u8, body: []u8): int {
+    if !noemailer_email_valid(from) || !noemailer_email_valid(to) { return -1 }
+    if !noemailer_header_safe(subject) || !noemailer_body_valid(body) { return -2 }
+    if textLength(config.host) == 0 as usize || config.port == 0 as u32 || config.port > 65535 as u32 || !noemailer_header_safe(config.ehloName) { return -3 }
+    if len(config.username) > 0 as usize && len(config.password) == 0 as usize { return -4 }
+    let session: isize = tls_connect(config.host, config.port, config.timeoutMillis)
+    if session < 0 as isize { return -10 }
+    let handle: usize = session as usize
+    if !tls_peer_verified(handle) { tls_close(handle) return -11 }
+    if !smtp_expect(handle, 220) { tls_close(handle) return -12 }
+
+    let ehloPrefix: [u8; 5] = [69 as u8,72 as u8,76 as u8,79 as u8,32 as u8]
+    if !smtp_send_command(handle, slice(ehloPrefix), config.ehloName) || !smtp_expect(handle, 250) { tls_close(handle) return -13 }
+
+    if len(config.username) > 0 as usize {
+        if !smtp_auth_plain(handle, config.username, config.password) { tls_close(handle) return -14 }
+    }
+
+    let mailPrefix: [u8; 11] = [77 as u8,65 as u8,73 as u8,76 as u8,32 as u8,70 as u8,82 as u8,79 as u8,77 as u8,58 as u8,60 as u8]
+    let mailSuffix: [u8; 1] = [62 as u8]
+    let mailValue: [u8; 512]
+    let mailLength: usize = 0 as usize
+    let i: usize = 0 as usize
+    while i < len(from) { mailValue[mailLength] = from[i] mailLength = mailLength + 1 as usize i = i + 1 as usize }
+    mailValue[mailLength] = mailSuffix[0]
+    mailLength = mailLength + 1 as usize
+    if !smtp_send_command(handle, slice(mailPrefix), slice(&mailValue[0 as usize], mailLength)) || !smtp_expect(handle, 250) { tls_close(handle) return -15 }
+
+    let rcptPrefix: [u8; 9] = [82 as u8,67 as u8,80 as u8,84 as u8,32 as u8,84 as u8,79 as u8,58 as u8,60 as u8]
+    let rcptValue: [u8; 512]
+    let rcptLength: usize = 0 as usize
+    let j: usize = 0 as usize
+    while j < len(to) { rcptValue[rcptLength] = to[j] rcptLength = rcptLength + 1 as usize j = j + 1 as usize }
+    rcptValue[rcptLength] = 62 as u8
+    rcptLength = rcptLength + 1 as usize
+    if !smtp_send_command(handle, slice(rcptPrefix), slice(&rcptValue[0 as usize], rcptLength)) || !smtp_expect(handle, 250) { tls_close(handle) return -16 }
+
+    let dataCommand: [u8; 6] = [68 as u8,65 as u8,84 as u8,65 as u8,13 as u8,10 as u8]
+    if !smtp_write(handle, slice(dataCommand)) || !smtp_expect(handle, 354) { tls_close(handle) return -17 }
+
+    let message: [u8; 16384]
+    let messageLength: isize = noemailer_mime_build(from, to, subject, body, slice(message))
+    if messageLength < 0 as isize { tls_close(handle) return -18 }
+    if !smtp_write(handle, slice(&message[0 as usize], messageLength as usize)) { tls_close(handle) return -19 }
+    let terminator: [u8; 3] = [46 as u8,13 as u8,10 as u8]
+    if !smtp_write(handle, slice(terminator)) || !smtp_expect(handle, 250) { tls_close(handle) return -20 }
+
+    let quit: [u8; 6] = [81 as u8,85 as u8,73 as u8,84 as u8,13 as u8,10 as u8]
+    smtp_write(handle, slice(quit))
+    smtp_expect(handle, 221)
+    tls_close(handle)
+    return 0
+}
