@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Relaxed body canonicalization.
+// This module boundary is reserved for the Noqeri implementation.
+module noemailer.dkim.relaxed_body
+
+export function noemailer_dkim_relaxed_body_module_version(): int { return 1 }

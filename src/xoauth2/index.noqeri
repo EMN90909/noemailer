@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// OAuth2 token generation and refresh boundary.
+// This module boundary is reserved for the Noqeri implementation.
+module noemailer.xoauth2
+
+export function noemailer_xoauth2_module_version(): int { return 1 }

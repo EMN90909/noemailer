@@ -1,0 +1,21 @@
+import "../../src/noemailer/validate.noqeri"
+
+function require(ok: bool, code: int): int {
+    if !ok { return code }
+    return 0
+}
+
+function main(): int {
+    let good: [u8; 17] = [97 as u8,108 as u8,105 as u8,99 as u8,101 as u8,64 as u8,101 as u8,120 as u8,97 as u8,109 as u8,112 as u8,108 as u8,101 as u8,46 as u8,99 as u8,111 as u8,109 as u8]
+    let bad: [u8; 19] = [97 as u8,108 as u8,105 as u8,99 as u8,101 as u8,64 as u8,46 as u8,101 as u8,120 as u8,97 as u8,109 as u8,112 as u8,108 as u8,101 as u8,46 as u8,99 as u8,111 as u8,109 as u8,0 as u8]
+    if require(noemailer_email_valid(slice(good)), 1) != 0 { return 1 }
+    if require(!noemailer_email_valid(slice(bad)), 2) != 0 { return 2 }
+    let subject: [u8; 4] = [72 as u8,105 as u8,13 as u8,10 as u8]
+    if require(!noemailer_header_safe(slice(subject)), 3) != 0 { return 3 }
+    let body: [u8; 4] = [79 as u8,107 as u8,10 as u8,0 as u8]
+    if require(!noemailer_body_valid(slice(body)), 4) != 0 { return 4 }
+    print("Noemailer validation tests passed")
+    return 0
+}
+
+print(main())

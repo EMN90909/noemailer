@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// SMTP delivery transport.
+// This module boundary is reserved for the Noqeri implementation.
+module noemailer.smtp_transport
+
+export function noemailer_smtp_transport_module_version(): int { return 1 }

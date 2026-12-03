@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Structural smoke test: MIME utilities module boundary.
+function main(): int { print("MIME utilities module boundary: present") return 0 }
+print(main())

@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// HTTP CONNECT proxy support.
+// This module boundary is reserved for the Noqeri implementation.
+module noemailer.smtp_connection.http_proxy_client
+
+export function noemailer_smtp_connection_http_proxy_client_module_version(): int { return 1 }

@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// DKIM signing and verification orchestration.
+// This module boundary is reserved for the Noqeri implementation.
+module noemailer.dkim
+
+export function noemailer_dkim_module_version(): int { return 1 }

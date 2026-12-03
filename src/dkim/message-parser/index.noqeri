@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Canonical message parser for DKIM.
+// This module boundary is reserved for the Noqeri implementation.
+module noemailer.dkim.message_parser
+
+export function noemailer_dkim_message_parser_module_version(): int { return 1 }

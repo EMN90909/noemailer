@@ -5,5 +5,5 @@ cd "$ROOT"
 noqeri check src/noemailer/validate.noqeri
 noqeri check src/noemailer/mime.noqeri
 noqeri check src/noemailer/smtp.noqeri
-noqeri run tests/validation.noqeri
-noqeri run tests/mime.noqeri
+noqeri run test/addressparser/validation.noqeri
+noqeri run test/mime-node/mime.noqeri

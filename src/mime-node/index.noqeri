@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Composable MIME tree nodes.
+// This module boundary is reserved for the Noqeri implementation.
+module noemailer.mime_node
+
+export function noemailer_mime_node_module_version(): int { return 1 }

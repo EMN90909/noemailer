@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Quoted-printable transfer encoding.
+// This module boundary is reserved for the Noqeri implementation.
+module noemailer.qp
+
+export function noemailer_qp_module_version(): int { return 1 }

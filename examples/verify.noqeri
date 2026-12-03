@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// SMTP verification requires the native TCP/TLS provider.
+function main(): int { print("SMTP verification: transport provider required") return 0 }
+print(main())

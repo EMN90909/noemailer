@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Internationalized domain conversion.
+// This module boundary is reserved for the Noqeri implementation.
+module noemailer.punycode
+
+export function noemailer_punycode_module_version(): int { return 1 }

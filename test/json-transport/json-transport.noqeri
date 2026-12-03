@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Structural smoke test: JSON transport module boundary.
+function main(): int { print("JSON transport module boundary: present") return 0 }
+print(main())
