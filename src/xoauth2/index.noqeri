@@ -1,6 +1,1336 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-// OAuth2 token generation and refresh boundary.
-// This module boundary is reserved for the Noqeri implementation.
-module noemailer.xoauth2
+// XOAuth2: Nodemailer OAuth2 access-token generator.
+//
+// Original TypeScript module translated into Noqeri.
+// Node.js services are declared as host functions so the runtime can
+// provide their implementations without changing this module's behavior.
 
-export function noemailer_xoauth2_module_version(): int { return 1 }
+import "std/http/client"
+import "std/base64"
+import "std/crypto"
+import "std/crypto/rsa"
+import "std/crypto/hash"
+
+
+// ============================================================
+// TYPES
+// ============================================================
+
+// Callback handles represent callable functions registered by the host.
+// Zero means no callback was supplied.
+
+record XOAuth2ProvisionResultCallback {
+    handle: usize
+}
+
+record XOAuth2ProvisionCallback {
+    handle: usize
+}
+
+record XOAuth2TokenCallback {
+    handle: usize
+}
+
+record ResultCallback {
+    handle: usize
+}
+
+record XOAuth2PrivateKey {
+    handle: usize
+}
+
+record ExternalLogger {
+    handle: usize
+}
+
+record Logger {
+    handle: usize
+}
+
+record NodemailerError {
+    handle: usize
+    code: int
+    message: string
+}
+
+record OutgoingHttpHeaders {
+    handle: usize
+}
+
+record JsonValue {
+    handle: usize
+}
+
+record XOAuth2Data {
+    handle: usize
+    isString: bool
+}
+
+record FetchOptions {
+    method: string
+    headers: usize
+    body: usize
+    allowErrorResponse: bool
+    timeout: i64
+    hasTimeout: bool
+    tls: usize
+}
+
+record XOAuth2Options {
+    user: string
+    hasUser: bool
+
+    clientId: string
+    hasClientId: bool
+
+    clientSecret: string
+    hasClientSecret: bool
+
+    refreshToken: string
+    hasRefreshToken: bool
+
+    accessUrl: string
+    hasAccessUrl: bool
+
+    accessToken: string
+    hasAccessToken: bool
+
+    privateKey: XOAuth2PrivateKey
+    hasPrivateKey: bool
+
+    expires: i64
+    hasExpires: bool
+
+    timeout: i64
+    hasTimeout: bool
+
+    provisionCallback: XOAuth2ProvisionCallback
+    hasProvisionCallback: bool
+
+    tls: usize
+    hasTls: bool
+
+    serviceClient: string
+    hasServiceClient: bool
+
+    serviceRequestTimeout: i64
+    hasServiceRequestTimeout: bool
+
+    scope: string
+    hasScope: bool
+
+    component: string
+    hasComponent: bool
+
+    customHeaders: OutgoingHttpHeaders
+    customParams: usize
+
+    requestTimeout: i64
+    hasRequestTimeout: bool
+}
+
+record XOAuth2Token {
+    user: string
+    hasUser: bool
+    accessToken: string
+    expires: i64
+}
+
+record XOAuth2QueuedRequest {
+    renew: bool
+    callback: ResultCallback
+}
+
+record XOAuth2RequestParams {
+    customHeaders: OutgoingHttpHeaders
+    customParams: usize
+}
+
+// The original class extends Stream. Its stream handle is retained here.
+record XOAuth2 {
+    stream: usize
+
+    options: XOAuth2Options
+    logger: Logger
+
+    provisionCallback: XOAuth2ProvisionCallback
+    hasProvisionCallback: bool
+
+    accessToken: string
+    hasAccessToken: bool
+
+    expires: i64
+    renewing: bool
+
+    renewalQueue: usize
+
+    configError: NodemailerError
+    hasConfigError: bool
+}
+
+
+// ============================================================
+// NODE.JS AND HOST RUNTIME DECLARATIONS
+// ============================================================
+
+// Shared logger.
+extern function sharedGetLogger(logger: usize, component: string): usize
+extern function sharedLoggerDebug(logger: usize, metadata: usize, message: string, argument: string): void
+extern function sharedLoggerInfo(logger: usize, metadata: usize, message: string, argument: string): void
+extern function sharedLoggerError(logger: usize, metadata: usize, message: string, argument: string): void
+extern function sharedLogMetadata(transaction: string, user: string, action: string, error: usize): usize
+
+// Nodemailer error helpers.
+extern function errorsEOAUTH2(): int
+extern function errorsCreate(message: string): usize
+extern function errorsSetCode(error: usize, code: int): void
+
+// Stream and event helpers.
+extern function nodeStreamCreate(): usize
+extern function nodeStreamEmitToken(stream: usize, token: usize): void
+
+// Callback registration and invocation.
+extern function nodeCallbackCreate(name: string, context: usize): usize
+extern function nodeCallbackInvokeToken(callback: usize, error: usize, token: string, hasToken: bool): void
+extern function nodeCallbackInvokeProvision(callback: usize, user: string, renew: bool, resultCallback: usize): void
+extern function nodeCallbackInvokePost(callback: usize, error: usize, body: string): void
+
+// Queue helpers. The host queue preserves the original dynamically sized array.
+extern function nodeQueueCreate(): usize
+extern function nodeQueuePush(queue: usize, renew: bool, callback: usize): void
+extern function nodeQueueLength(queue: usize): usize
+extern function nodeQueueRenew(queue: usize, index: usize): bool
+extern function nodeQueueCallback(queue: usize, index: usize): usize
+extern function nodeQueueClear(queue: usize): void
+
+// JSON helpers.
+extern function nodeJsonCreateObject(): usize
+extern function nodeJsonParse(value: string): usize
+extern function nodeJsonStringify(value: usize): string
+extern function nodeJsonIsObject(value: usize): bool
+extern function nodeJsonClone(value: usize): usize
+extern function nodeJsonAssign(destination: usize, source: usize): void
+extern function nodeJsonSetString(object: usize, key: string, value: string): void
+extern function nodeJsonSetNumber(object: usize, key: string, value: i64): void
+extern function nodeJsonHas(object: usize, key: string): bool
+extern function nodeJsonGetString(object: usize, key: string): string
+extern function nodeJsonGetNumber(object: usize, key: string): i64
+extern function nodeJsonKeyCount(object: usize): usize
+extern function nodeJsonKeyAt(object: usize, index: usize): string
+extern function nodeJsonValueString(object: usize, key: string): string
+
+// JavaScript-compatible values and string helpers.
+extern function nodeValueToString(value: usize): string
+extern function nodeStringPrefix(value: string, count: usize): string
+extern function nodeStringReplaceAll(value: string, search: string, replacement: string): string
+extern function nodeStringStartsWithIgnoreCase(value: string, prefix: string): bool
+extern function nodeNumber(value: usize): i64
+extern function nodeMathMax(left: i64, right: i64): i64
+extern function nodeMathMin(left: i64, right: i64): i64
+
+// Buffer and Base64 helpers.
+extern function nodeBufferFromString(value: string): usize
+extern function nodeBufferToString(value: usize): string
+extern function nodeBufferToBase64(value: usize): string
+extern function nodeBufferConcat(chunks: usize, length: usize): string
+extern function nodeBufferListCreate(): usize
+extern function nodeBufferListPush(list: usize, value: usize): void
+extern function nodeBufferLength(value: usize): usize
+
+// Fetch implementation.
+extern function nmfetch(url: string, options: *FetchOptions): usize
+extern function nmRequestOn(request: usize, event: string, callbackName: string, context: usize): void
+extern function nmRequestOnce(request: usize, event: string, callbackName: string, context: usize): void
+extern function nmRequestRead(request: usize): usize
+
+// POST request callback context.
+extern function nodePostContextCreate(request: usize, callback: usize): usize
+extern function nodePostContextRequest(context: usize): usize
+extern function nodePostContextChunks(context: usize): usize
+extern function nodePostContextLength(context: usize): usize
+extern function nodePostContextAddLength(context: usize, length: usize): void
+extern function nodePostContextReturned(context: usize): bool
+extern function nodePostContextMarkReturned(context: usize): void
+extern function nodePostContextCallback(context: usize): usize
+
+// Provision callback context.
+extern function nodeProvisionContextCreate(generateContext: usize): usize
+extern function nodeProvisionContextGenerate(context: usize): usize
+
+// Generate-token callback context.
+extern function nodeGenerateContextCreate(client: *XOAuth2, callback: usize): usize
+extern function nodeGenerateContextClient(context: usize): *XOAuth2
+extern function nodeGenerateContextCallback(context: usize): usize
+
+// TLS options.
+extern function nodeTlsMergeStrict(options: usize): usize
+
+// Base64 and cryptographic helpers.
+extern function nodeBase64EncodeString(value: string): string
+extern function nodeBase64EncodeBuffer(value: usize): string
+extern function nodeCryptoCreateSign(algorithm: string): usize
+extern function nodeCryptoSignUpdate(sign: usize, value: string): void
+extern function nodeCryptoSignFinal(sign: usize, privateKey: usize): usize
+extern function nodeJwtSignRS256(payload: usize, privateKey: usize): string
+
+
+// ============================================================
+// OPTIONS INITIALIZATION
+// ============================================================
+
+export function xoauth2_default_options(): XOAuth2Options {
+    let out: XOAuth2Options
+
+    out.user = ""
+    out.hasUser = false
+
+    out.clientId = ""
+    out.hasClientId = false
+
+    out.clientSecret = ""
+    out.hasClientSecret = false
+
+    out.refreshToken = ""
+    out.hasRefreshToken = false
+
+    out.accessUrl = "https://accounts.google.com/o/oauth2/token"
+    out.hasAccessUrl = true
+
+    out.accessToken = ""
+    out.hasAccessToken = false
+
+    out.privateKey.handle = 0 as usize
+    out.hasPrivateKey = false
+
+    out.expires = 0 as i64
+    out.hasExpires = false
+
+    out.timeout = 0 as i64
+    out.hasTimeout = false
+
+    out.provisionCallback.handle = 0 as usize
+    out.hasProvisionCallback = false
+
+    out.tls = 0 as usize
+    out.hasTls = false
+
+    out.serviceClient = ""
+    out.hasServiceClient = false
+
+    out.serviceRequestTimeout = 300 as i64
+    out.hasServiceRequestTimeout = true
+
+    out.scope = "https://mail.google.com/"
+    out.hasScope = true
+
+    out.component = "OAuth2"
+    out.hasComponent = true
+
+    out.customHeaders.handle = 0 as usize
+    out.customParams = nodeJsonCreateObject()
+
+    out.requestTimeout = 0 as i64
+    out.hasRequestTimeout = false
+
+    return out
+}
+
+
+// ============================================================
+// ERROR HELPERS
+// ============================================================
+
+function xoauth2_create_error(message: string): NodemailerError {
+    let result: NodemailerError
+
+    result.handle = errorsCreate(message)
+    result.code = errorsEOAUTH2()
+    result.message = message
+
+    errorsSetCode(result.handle, result.code)
+
+    return result
+}
+
+
+// ============================================================
+// CONSTRUCTOR
+// ============================================================
+
+// Original:
+// constructor(options?: XOAuth2Options, logger?: ExternalLogger | boolean)
+
+export function xoauth2_construct(
+    client: *XOAuth2,
+    options: *XOAuth2Options,
+    logger: *ExternalLogger
+): bool {
+    if client == null { return false }
+
+    client.stream = nodeStreamCreate()
+    client.hasConfigError = false
+    client.configError.handle = 0 as usize
+    client.configError.code = 0
+    client.configError.message = ""
+
+    if options == null {
+        client.options = xoauth2_default_options()
+    } else {
+        client.options = *options
+    }
+
+    if client.options.hasServiceClient && textLength(client.options.serviceClient) > 0 as usize {
+        if !client.options.hasPrivateKey || !client.options.hasUser {
+            client.configError = xoauth2_create_error(
+                "Options \"privateKey\" and \"user\" are required for service account!"
+            )
+            client.hasConfigError = true
+        }
+
+        let serviceRequestTimeout: i64 =
+            nodeMathMin(
+                nodeMathMax(client.options.serviceRequestTimeout, 0 as i64),
+                3600 as i64
+            )
+
+        if serviceRequestTimeout == 0 as i64 {
+            client.options.serviceRequestTimeout = 5 * 60
+        } else {
+            client.options.serviceRequestTimeout = serviceRequestTimeout
+        }
+    }
+
+    let loggerHandle: usize = 0 as usize
+
+    if logger != null {
+        loggerHandle = logger.handle
+    }
+
+    client.logger.handle = sharedGetLogger(
+        loggerHandle,
+        client.options.component
+    )
+
+    client.provisionCallback = client.options.provisionCallback
+    client.hasProvisionCallback = client.options.hasProvisionCallback
+
+    client.accessToken = client.options.accessToken
+    client.hasAccessToken =
+        client.options.hasAccessToken &&
+        textLength(client.options.accessToken) > 0 as usize
+
+    if client.options.hasExpires && client.options.expires != 0 as i64 {
+        client.expires = client.options.expires
+    } else {
+        let timeout: i64 = 0 as i64
+
+        if client.options.hasTimeout {
+            timeout = nodeMathMax(client.options.timeout, 0 as i64)
+        }
+
+        if timeout != 0 as i64 {
+            client.expires = clockMillis() + timeout * 1000 as i64
+        } else {
+            client.expires = 0 as i64
+        }
+    }
+
+    client.renewing = false
+    client.renewalQueue = nodeQueueCreate()
+
+    return true
+}
+
+
+// ============================================================
+// GET TOKEN
+// ============================================================
+
+// Original:
+// getToken(renew: boolean, callback: XOAuth2TokenCallback): void
+
+export function xoauth2_get_token(
+    client: *XOAuth2,
+    renew: bool,
+    callback: XOAuth2TokenCallback
+): void {
+    if client == null || callback.handle == 0 as usize { return }
+
+    // The error paths hand over the error alone.
+    let done: ResultCallback
+    done.handle = callback.handle
+
+    if client.hasConfigError {
+        nodeCallbackInvokeToken(
+            done.handle,
+            client.configError.handle,
+            "",
+            false
+        )
+        return
+    }
+
+    // Reuse an existing token when it is still valid.
+    if !renew &&
+       client.hasAccessToken &&
+       (client.expires == 0 as i64 || client.expires > clockMillis()) {
+
+        let metadata: usize = sharedLogMetadata(
+            "OAUTH2",
+            client.options.user,
+            "reuse",
+            0 as usize
+        )
+
+        sharedLoggerDebug(
+            client.logger.handle,
+            metadata,
+            "Reusing existing access token for %s",
+            client.options.user
+        )
+
+        nodeCallbackInvokeToken(done.handle, 0 as usize, client.accessToken, true)
+        return
+    }
+
+    // Check whether renewal is possible.
+    if !client.hasProvisionCallback &&
+       !client.options.hasRefreshToken &&
+       !client.options.hasServiceClient {
+
+        if client.hasAccessToken {
+            let metadata: usize = sharedLogMetadata(
+                "OAUTH2",
+                client.options.user,
+                "reuse",
+                0 as usize
+            )
+
+            sharedLoggerDebug(
+                client.logger.handle,
+                metadata,
+                "Reusing existing access token (no refresh capability) for %s",
+                client.options.user
+            )
+
+            nodeCallbackInvokeToken(done.handle, 0 as usize, client.accessToken, true)
+            return
+        }
+
+        let metadata: usize = sharedLogMetadata(
+            "OAUTH2",
+            client.options.user,
+            "renew",
+            0 as usize
+        )
+
+        sharedLoggerError(
+            client.logger.handle,
+            metadata,
+            "Cannot renew access token for %s: No refresh mechanism available",
+            client.options.user
+        )
+
+        let err: NodemailerError =
+            xoauth2_create_error("Can't create new access token for user")
+
+        nodeCallbackInvokeToken(done.handle, err.handle, "", false)
+        return
+    }
+
+    // Queue requests while another renewal is already running.
+    if client.renewing {
+        nodeQueuePush(client.renewalQueue, renew, done.handle)
+        return
+    }
+
+    client.renewing = true
+
+    // Context preserves the original callback for renewal completion.
+    let generateContext: usize =
+        nodeGenerateContextCreate(client, done.handle)
+
+    let generateCallback: usize =
+        nodeCallbackCreate("xoauth2_generate_callback", generateContext)
+
+    if client.hasProvisionCallback {
+        let provisionContext: usize =
+            nodeProvisionContextCreate(generateContext)
+
+        let provisionResultCallback: usize =
+            nodeCallbackCreate("xoauth2_provision_result", provisionContext)
+
+        nodeCallbackInvokeProvision(
+            client.provisionCallback.handle,
+            client.options.user,
+            renew,
+            provisionResultCallback
+        )
+    } else {
+        xoauth2_generate_token(client, generateCallback)
+    }
+}
+
+
+// ============================================================
+// GENERATE CALLBACK
+// ============================================================
+
+// Handles token renewal completion, processes queued requests and cleans up.
+
+export function xoauth2_generate_callback(
+    context: usize,
+    error: usize,
+    accessToken: string,
+    hasAccessToken: bool
+): void {
+    let client: *XOAuth2 = nodeGenerateContextClient(context)
+    if client == null { return }
+
+    let done: usize = nodeGenerateContextCallback(context)
+
+    let queueLength: usize = nodeQueueLength(client.renewalQueue)
+    let index: usize = 0 as usize
+
+    while index < queueLength {
+        let queuedCallback: usize =
+            nodeQueueCallback(client.renewalQueue, index)
+
+        nodeCallbackInvokeToken(
+            queuedCallback,
+            error,
+            accessToken,
+            hasAccessToken
+        )
+
+        index = index + 1 as usize
+    }
+
+    client.renewalQueue = nodeQueueCreate()
+    client.renewing = false
+
+    if error != 0 as usize {
+        let metadata: usize = sharedLogMetadata(
+            "OAUTH2",
+            client.options.user,
+            "renew",
+            error
+        )
+
+        sharedLoggerError(
+            client.logger.handle,
+            metadata,
+            "Failed generating new Access Token for %s",
+            client.options.user
+        )
+    } else {
+        let metadata: usize = sharedLogMetadata(
+            "OAUTH2",
+            client.options.user,
+            "renew",
+            0 as usize
+        )
+
+        sharedLoggerInfo(
+            client.logger.handle,
+            metadata,
+            "Generated new Access Token for %s",
+            client.options.user
+        )
+    }
+
+    // Complete the original request.
+    nodeCallbackInvokeToken(done, error, accessToken, hasAccessToken)
+}
+
+
+// ============================================================
+// PROVISION CALLBACK
+// ============================================================
+
+// Original provision callback:
+// (user, renew, callback) => void
+
+export function xoauth2_provision_result(
+    context: usize,
+    error: usize,
+    accessToken: string,
+    hasAccessToken: bool,
+    expires: i64,
+    hasExpires: bool
+): void {
+    let generateContext: usize =
+        nodeProvisionContextGenerate(context)
+
+    let client: *XOAuth2 =
+        nodeGenerateContextClient(generateContext)
+
+    if client == null { return }
+
+    if error == 0 as usize && hasAccessToken {
+        client.accessToken = accessToken
+        client.hasAccessToken = true
+
+        if hasExpires && expires != 0 as i64 {
+            client.expires = expires
+        } else {
+            client.expires = 0 as i64
+        }
+    }
+
+    xoauth2_generate_callback(
+        generateContext,
+        error,
+        accessToken,
+        hasAccessToken
+    )
+}
+
+
+// ============================================================
+// UPDATE TOKEN
+// ============================================================
+
+// Original:
+// updateToken(accessToken: string, timeout?: number | string): void
+
+export function xoauth2_update_token(
+    client: *XOAuth2,
+    accessToken: string,
+    timeoutValue: JsonValue,
+    hasTimeout: bool
+): void {
+    if client == null { return }
+
+    client.accessToken = accessToken
+    client.hasAccessToken = textLength(accessToken) > 0 as usize
+
+    let timeout: i64 = 0 as i64
+
+    if hasTimeout {
+        timeout = nodeMathMax(nodeNumber(timeoutValue.handle), 0 as i64)
+    }
+
+    if timeout != 0 as i64 {
+        client.expires = clockMillis() + timeout * 1000 as i64
+    } else {
+        client.expires = 0 as i64
+    }
+
+    // Emit the original "token" event.
+    let token: usize = nodeJsonCreateObject()
+
+    nodeJsonSetString(token, "user", client.options.user)
+    nodeJsonSetString(token, "accessToken", accessToken)
+    nodeJsonSetNumber(token, "expires", client.expires)
+
+    nodeStreamEmitToken(client.stream, token)
+}
+
+
+// ============================================================
+// GENERATE TOKEN
+// ============================================================
+
+// Original:
+// generateToken(callback: XOAuth2TokenCallback): void
+
+export function xoauth2_generate_token(
+    client: *XOAuth2,
+    callback: usize
+): void {
+    if client == null || callback == 0 as usize { return }
+
+    let urlOptions: usize = nodeJsonCreateObject()
+    let loggedUrlOptions: usize = nodeJsonCreateObject()
+
+    // Service account JWT bearer flow.
+    if client.options.hasServiceClient &&
+       textLength(client.options.serviceClient) > 0 as usize {
+
+        let iat: i64 = clockMillis() / 1000 as i64
+
+        let tokenData: usize = nodeJsonCreateObject()
+
+        nodeJsonSetString(
+            tokenData,
+            "iss",
+            client.options.serviceClient
+        )
+
+        let scope: string = client.options.scope
+
+        if !client.options.hasScope || textLength(scope) == 0 as usize {
+            scope = "https://mail.google.com/"
+        }
+
+        nodeJsonSetString(tokenData, "scope", scope)
+        nodeJsonSetString(tokenData, "sub", client.options.user)
+        nodeJsonSetString(tokenData, "aud", client.options.accessUrl)
+        nodeJsonSetNumber(tokenData, "iat", iat)
+        nodeJsonSetNumber(
+            tokenData,
+            "exp",
+            iat + client.options.serviceRequestTimeout
+        )
+
+        let token: string =
+            xoauth2_jwt_sign_rs256(client, tokenData)
+
+        if textLength(token) == 0 as usize {
+            let err: NodemailerError =
+                xoauth2_create_error("Can't generate token. Check your auth options")
+
+            nodeCallbackInvokeToken(callback, err.handle, "", false)
+            return
+        }
+
+        nodeJsonSetString(
+            urlOptions,
+            "grant_type",
+            "urn:ietf:params:oauth:grant-type:jwt-bearer"
+        )
+
+        nodeJsonSetString(urlOptions, "assertion", token)
+
+        nodeJsonSetString(
+            loggedUrlOptions,
+            "grant_type",
+            "urn:ietf:params:oauth:grant-type:jwt-bearer"
+        )
+
+        nodeJsonSetString(
+            loggedUrlOptions,
+            "assertion",
+            nodeJsonStringify(tokenData)
+        )
+    } else {
+        if !client.options.hasRefreshToken ||
+           textLength(client.options.refreshToken) == 0 as usize {
+
+            let err: NodemailerError =
+                xoauth2_create_error("Can't create new access token for user")
+
+            nodeCallbackInvokeToken(callback, err.handle, "", false)
+            return
+        }
+
+        // Web application refresh-token flow.
+        let clientId: string = ""
+        let clientSecret: string = ""
+
+        if client.options.hasClientId {
+            clientId = client.options.clientId
+        }
+
+        if client.options.hasClientSecret {
+            clientSecret = client.options.clientSecret
+        }
+
+        nodeJsonSetString(urlOptions, "client_id", clientId)
+        nodeJsonSetString(urlOptions, "client_secret", clientSecret)
+        nodeJsonSetString(urlOptions, "refresh_token", client.options.refreshToken)
+        nodeJsonSetString(urlOptions, "grant_type", "refresh_token")
+
+        nodeJsonSetString(loggedUrlOptions, "client_id", clientId)
+
+        nodeJsonSetString(
+            loggedUrlOptions,
+            "client_secret",
+            nodeStringPrefix(clientSecret, 6) + "..."
+        )
+
+        nodeJsonSetString(
+            loggedUrlOptions,
+            "refresh_token",
+            nodeStringPrefix(client.options.refreshToken, 6) + "..."
+        )
+
+        nodeJsonSetString(loggedUrlOptions, "grant_type", "refresh_token")
+    }
+
+    // Merge custom parameters into the request body.
+    let customParams: usize = client.options.customParams
+
+    nodeJsonAssign(urlOptions, customParams)
+
+    // Redact custom parameters in the logged request.
+    let customParamCount: usize = nodeJsonKeyCount(customParams)
+    let index: usize = 0 as usize
+
+    while index < customParamCount {
+        let key: string = nodeJsonKeyAt(customParams, index)
+        let param: string = nodeJsonValueString(customParams, key)
+
+        nodeJsonSetString(
+            loggedUrlOptions,
+            key,
+            nodeStringPrefix(param, 6) + "..."
+        )
+
+        index = index + 1 as usize
+    }
+
+    let metadata: usize = sharedLogMetadata(
+        "OAUTH2",
+        client.options.user,
+        "generate",
+        0 as usize
+    )
+
+    sharedLoggerDebug(
+        client.logger.handle,
+        metadata,
+        "Requesting token using: %s",
+        nodeJsonStringify(loggedUrlOptions)
+    )
+
+    let responseContext: usize =
+        nodeGenerateContextCreate(client, callback)
+
+    let responseCallback: usize =
+        nodeCallbackCreate("xoauth2_generate_response", responseContext)
+
+    let params: XOAuth2RequestParams
+
+    params.customHeaders = client.options.customHeaders
+    params.customParams = client.options.customParams
+
+    xoauth2_post_request(
+        client.options.accessUrl,
+        urlOptions,
+        params,
+        responseCallback,
+        client.options.requestTimeout,
+        client.options.hasRequestTimeout,
+        client.options.tls,
+        client.options.hasTls
+    )
+}
+
+
+// ============================================================
+// GENERATE TOKEN RESPONSE
+// ============================================================
+
+export function xoauth2_generate_response(
+    context: usize,
+    error: usize,
+    body: string
+): void {
+    let client: *XOAuth2 = nodeGenerateContextClient(context)
+    let callback: usize = nodeGenerateContextCallback(context)
+
+    if client == null || callback == 0 as usize { return }
+
+    if error != 0 as usize {
+        nodeCallbackInvokeToken(callback, error, "", false)
+        return
+    }
+
+    let data: usize = nodeJsonParse(body)
+
+    if data == 0 as usize {
+        let parseError: usize = errorsCreate("Invalid JSON authentication response")
+        nodeCallbackInvokeToken(callback, parseError, "", false)
+        return
+    }
+
+    if !nodeJsonIsObject(data) {
+        let metadata: usize = sharedLogMetadata(
+            "OAUTH2",
+            client.options.user,
+            "post",
+            0 as usize
+        )
+
+        sharedLoggerDebug(
+            client.logger.handle,
+            metadata,
+            "Response: %s",
+            body
+        )
+
+        let err: NodemailerError =
+            xoauth2_create_error("Invalid authentication response")
+
+        nodeCallbackInvokeToken(callback, err.handle, "", false)
+        return
+    }
+
+    // Redact access_token before logging the response.
+    let logData: usize = nodeJsonClone(data)
+
+    if nodeJsonHas(logData, "access_token") {
+        let rawToken: string = nodeJsonGetString(logData, "access_token")
+
+        nodeJsonSetString(
+            logData,
+            "access_token",
+            nodeStringPrefix(rawToken, 6) + "..."
+        )
+    }
+
+    let metadata: usize = sharedLogMetadata(
+        "OAUTH2",
+        client.options.user,
+        "post",
+        0 as usize
+    )
+
+    sharedLoggerDebug(
+        client.logger.handle,
+        metadata,
+        "Response: %s",
+        nodeJsonStringify(logData)
+    )
+
+    // OAuth2 error response.
+    if nodeJsonHas(data, "error") {
+        let errorMessage: string = nodeJsonGetString(data, "error")
+
+        if nodeJsonHas(data, "error_description") {
+            errorMessage =
+                errorMessage + ": " +
+                nodeJsonGetString(data, "error_description")
+        }
+
+        if nodeJsonHas(data, "error_uri") {
+            errorMessage =
+                errorMessage + " (" +
+                nodeJsonGetString(data, "error_uri") + ")"
+        }
+
+        let err: NodemailerError =
+            xoauth2_create_error(errorMessage)
+
+        nodeCallbackInvokeToken(callback, err.handle, "", false)
+        return
+    }
+
+    // Successful authentication response.
+    if nodeJsonHas(data, "access_token") {
+        let accessToken: string =
+            nodeJsonGetString(data, "access_token")
+
+        let expiresIn: i64 = 0 as i64
+        let hasExpires: bool = nodeJsonHas(data, "expires_in")
+
+        if hasExpires {
+            expiresIn = nodeJsonGetNumber(data, "expires_in")
+        }
+
+        let timeoutValue: JsonValue
+        timeoutValue.handle = nodeJsonCreateObject()
+
+        // The host converts this numeric value using JavaScript Number semantics.
+        timeoutValue.handle = nodeJsonCreateObject()
+        nodeJsonSetNumber(timeoutValue.handle, "value", expiresIn)
+
+        xoauth2_update_token(
+            client,
+            accessToken,
+            timeoutValue,
+            hasExpires
+        )
+
+        nodeCallbackInvokeToken(
+            callback,
+            0 as usize,
+            client.accessToken,
+            true
+        )
+
+        return
+    }
+
+    let err: NodemailerError = xoauth2_create_error("No access token")
+    nodeCallbackInvokeToken(callback, err.handle, "", false)
+}
+
+
+// ============================================================
+// BUILD XOAUTH2 TOKEN
+// ============================================================
+
+// Original:
+// buildXOAuth2Token(accessToken?: string): string
+
+export function xoauth2_build_token(
+    client: *XOAuth2,
+    accessToken: string,
+    hasAccessToken: bool
+): string {
+    if client == null { return "" }
+
+    let token: string = client.accessToken
+
+    if hasAccessToken && textLength(accessToken) > 0 as usize {
+        token = accessToken
+    }
+
+    let user: string = ""
+
+    if client.options.hasUser {
+        user = client.options.user
+    }
+
+    let authData: string =
+        "user=" + user +
+        "\x01" +
+        "auth=Bearer " + token +
+        "\x01\x01"
+
+    return nodeBase64EncodeString(authData)
+}
+
+
+// ============================================================
+// POST REQUEST
+// ============================================================
+
+// Original:
+// postRequest(url, payload, params, callback): void
+
+export function xoauth2_post_request(
+    url: string,
+    payload: usize,
+    params: XOAuth2RequestParams,
+    callback: usize,
+    requestTimeout: i64,
+    hasRequestTimeout: bool,
+    tls: usize,
+    hasTls: bool
+): void {
+    let returned: bool = false
+
+    let fetchOptions: FetchOptions
+
+    fetchOptions.method = "post"
+    fetchOptions.headers = params.customHeaders.handle
+    fetchOptions.body = payload
+    fetchOptions.allowErrorResponse = true
+
+    fetchOptions.timeout = requestTimeout
+    fetchOptions.hasTimeout = hasRequestTimeout
+
+    fetchOptions.tls = 0 as usize
+
+    // HTTPS token endpoints must retain strict certificate validation.
+    // Caller-provided TLS configuration is layered on top.
+    if nodeStringStartsWithIgnoreCase(url, "https:") {
+        if hasTls {
+            fetchOptions.tls = nodeTlsMergeStrict(tls)
+        } else {
+            fetchOptions.tls = nodeTlsMergeStrict(0 as usize)
+        }
+    }
+
+    let request: usize = nmfetch(url, &fetchOptions)
+
+    let context: usize =
+        nodePostContextCreate(request, callback)
+
+    // Equivalent to req.on('readable', ...)
+    nmRequestOn(
+        request,
+        "readable",
+        "xoauth2_post_readable",
+        context
+    )
+
+    // Equivalent to req.once('error', ...)
+    nmRequestOnce(
+        request,
+        "error",
+        "xoauth2_post_error",
+        context
+    )
+
+    // Equivalent to req.once('end', ...)
+    nmRequestOnce(
+        request,
+        "end",
+        "xoauth2_post_end",
+        context
+    )
+}
+
+
+// ============================================================
+// POST REQUEST READABLE EVENT
+// ============================================================
+
+export function xoauth2_post_readable(context: usize): void {
+    let request: usize = nodePostContextRequest(context)
+    let chunks: usize = nodePostContextChunks(context)
+
+    let chunk: usize = nmRequestRead(request)
+
+    while chunk != 0 as usize {
+        nodeBufferListPush(chunks, chunk)
+
+        let length: usize = nodeBufferLength(chunk)
+        nodePostContextAddLength(context, length)
+
+        chunk = nmRequestRead(request)
+    }
+}
+
+
+// ============================================================
+// POST REQUEST ERROR EVENT
+// ============================================================
+
+export function xoauth2_post_error(
+    context: usize,
+    error: usize
+): void {
+    if nodePostContextReturned(context) {
+        return
+    }
+
+    nodePostContextMarkReturned(context)
+
+    let callback: usize = nodePostContextCallback(context)
+
+    nodeCallbackInvokePost(
+        callback,
+        error,
+        ""
+    )
+}
+
+
+// ============================================================
+// POST REQUEST END EVENT
+// ============================================================
+
+export function xoauth2_post_end(context: usize): void {
+    if nodePostContextReturned(context) {
+        return
+    }
+
+    nodePostContextMarkReturned(context)
+
+    let chunks: usize = nodePostContextChunks(context)
+    let chunkLength: usize = nodePostContextLength(context)
+
+    let body: string =
+        nodeBufferConcat(chunks, chunkLength)
+
+    let callback: usize =
+        nodePostContextCallback(context)
+
+    nodeCallbackInvokePost(
+        callback,
+        0 as usize,
+        body
+    )
+}
+
+
+// ============================================================
+// BASE64URL
+// ============================================================
+
+// Original:
+// toBase64URL(data: Buffer | string): string
+
+export function xoauth2_to_base64url(
+    data: XOAuth2Data
+): string {
+    let encoded: string = ""
+
+    if data.isString {
+        let buffer: usize = nodeBufferFromString(
+            nodeValueToString(data.handle)
+        )
+
+        encoded = nodeBase64EncodeBuffer(buffer)
+    } else {
+        encoded = nodeBufferToBase64(data.handle)
+    }
+
+    // Remove padding.
+    encoded = nodeStringReplaceAll(encoded, "=", "")
+
+    // URL-safe alphabet.
+    encoded = nodeStringReplaceAll(encoded, "+", "-")
+    encoded = nodeStringReplaceAll(encoded, "/", "_")
+
+    return encoded
+}
+
+
+// ============================================================
+// JWT SIGN RS256
+// ============================================================
+
+// Original:
+// jwtSignRS256(payload): string
+
+export function xoauth2_jwt_sign_rs256(
+    client: *XOAuth2,
+    payload: usize
+): string {
+    if client == null || payload == 0 as usize {
+        return ""
+    }
+
+    if !client.options.hasPrivateKey {
+        return ""
+    }
+
+    let header: string =
+        "{\"alg\":\"RS256\",\"typ\":\"JWT\"}"
+
+    let payloadText: string =
+        nodeJsonStringify(payload)
+
+    let headerData: XOAuth2Data
+    headerData.handle = nodeBufferFromString(header)
+    headerData.isString = false
+
+    let payloadData: XOAuth2Data
+    payloadData.handle = nodeBufferFromString(payloadText)
+    payloadData.isString = false
+
+    let encodedHeader: string =
+        xoauth2_to_base64url(headerData)
+
+    let encodedPayload: string =
+        xoauth2_to_base64url(payloadData)
+
+    let signedPayload: string =
+        encodedHeader + "." + encodedPayload
+
+    // RSA-SHA256 signing. The host implementation must use RSASSA-PKCS1-v1_5
+    // with SHA-256, matching Node.js crypto.createSign("RSA-SHA256").
+    let sign: usize =
+        nodeCryptoCreateSign("RSA-SHA256")
+
+    if sign == 0 as usize {
+        return ""
+    }
+
+    nodeCryptoSignUpdate(sign, signedPayload)
+
+    let signature: usize =
+        nodeCryptoSignFinal(
+            sign,
+            client.options.privateKey.handle
+        )
+
+    if signature == 0 as usize {
+        return ""
+    }
+
+    let signatureData: XOAuth2Data
+    signatureData.handle = signature
+    signatureData.isString = false
+
+    let encodedSignature: string =
+        xoauth2_to_base64url(signatureData)
+
+    return signedPayload + "." + encodedSignature
+}
