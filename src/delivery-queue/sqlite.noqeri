@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+module noemailer.delivery_queue.sqlite
+import "../mailer/index.noqeri"
+extern function noemailerQueueOpen(path: *u8, n: usize): isize
+extern function noemailerQueueClose(handle: usize): int
+extern function noemailerQueueEnqueue(handle: usize, sender: *u8, sn: usize, recipient: *u8, rn: usize, mime: *u8, mn: usize, id: *u8): int
+extern function noemailerQueueClaim(handle: usize, job: *u8, token: *u8, sender: *u8, sc: usize, recipient: *u8, rc: usize, mime: *u8, mc: usize, lengths: *usize): int
+extern function noemailerQueueFinish(handle: usize, job: *u8, token: *u8, state: int, code: int, delay: int): int
+extern function noemailerQueueRecover(handle: usize): int
+
+export function noemailer_queue_open(path: []u8): isize {
+    if len(path) == 0 as usize || len(path) > 4096 as usize { return -1 as isize }
+    return noemailerQueueOpen(&path[0 as usize],len(path))
+}
+export function noemailer_queue_close(handle: usize): int { return noemailerQueueClose(handle) }
+export function noemailer_queue_enqueue(handle: usize, sender: []u8, recipient: []u8, mime: []u8, id: []u8): int {
+    if !noemailer_email_valid(sender) || !noemailer_email_valid(recipient) || len(mime) == 0 as usize || len(mime) > 26214400 as usize || len(id) < 32 as usize { return -1 }
+    return noemailerQueueEnqueue(handle,&sender[0 as usize],len(sender),&recipient[0 as usize],len(recipient),&mime[0 as usize],len(mime),&id[0 as usize])
+}
+export function noemailer_queue_claim(handle: usize, job: []u8, token: []u8, sender: []u8, recipient: []u8, mime: []u8, lengths: []usize): int {
+    if len(job) < 32 as usize || len(token) < 32 as usize || len(sender) == 0 as usize || len(recipient) == 0 as usize || len(mime) == 0 as usize || len(lengths) < 4 as usize { return -1 }
+    return noemailerQueueClaim(handle,&job[0 as usize],&token[0 as usize],&sender[0 as usize],len(sender),&recipient[0 as usize],len(recipient),&mime[0 as usize],len(mime),&lengths[0 as usize])
+}
+export function noemailer_queue_finish(handle: usize, job: []u8, token: []u8, state: int, code: int, delay: int): int {
+    if len(job) != 32 as usize || len(token) != 32 as usize { return -1 }
+    return noemailerQueueFinish(handle,&job[0 as usize],&token[0 as usize],state,code,delay)
+}
+// Call only when every worker has stopped.
+export function noemailer_queue_recover(handle: usize): int { return noemailerQueueRecover(handle) }

@@ -28,7 +28,7 @@ int noemailer_dkim_sign(const unsigned char *raw,size_t n,const char *domain,con
  /* Restricted From profile: bare address, no folding/display name. */
  const unsigned char *from=memchr(start[0],':',sizes[0]);if(!from)return 0;from++;while(*from==' '||*from=='\t')from++;
  const unsigned char *fe=start[0]+sizes[0]-2,*at=memchr(from,'@',(size_t)(fe-from));if(!at||at==from||!equal(at+1,fe-at-1,domain))return 0;
- for(const unsigned char *q=from;q<at;q++)if(!isalnum(*q)&&!strchr(".!#$%&'*+-/=?^_{|}~",*q))return 0;
+ for(const unsigned char *q=from;q<at;q++)if(!isalnum(*q)&&!strchr(".!#$%&'*+-/=?^_`{|}~",*q))return 0;
  for(p=body;p<end;){const unsigned char *e=crlf(p,end);if(!e||e-p>998)return 0;p=e+2;}
  const unsigned char *be=end;while(be-body>=2&&be[-2]==13&&be[-1]==10)be-=2;
  unsigned char digest[32],bh[45];unsigned int dn=0;EVP_MD_CTX *hash=EVP_MD_CTX_new();if(!hash)return 0;
