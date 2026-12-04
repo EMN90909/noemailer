@@ -42,6 +42,19 @@ actual object linker. Raw-pointer submission and the pre-existing high-level
 Noqeri slice-based transport still need compiled end-to-end qualification.
 The native build emits a conventional dynamically linked executable and a
 static package archive, not a verified fully static Loom single binary.
+Native delivery queue commands (one worker claims one job per invocation):
+
+    build/noemailer-smtp enqueue queue.db a@example.test b@example.test message.eml
+    build/noemailer-smtp work queue.db smtp.example.test 587 starttls
+    build/noemailer-smtp recover queue.db --all-workers-stopped
+
+Multiple worker processes can claim independently using SQLite transactional claims.
+Retryable 4xx and pre-terminator I/O failures get capped exponential delays and
+an eight-attempt limit. Ambiguous acknowledgements are quarantined. Recovery
+is an explicit offline operation, never run with active workers. The operator
+must supervise/schedule worker invocations and enforce the trusted SMTP endpoint.
+No persistent connection reuse or automatic worker supervision is provided.
+
 Missing: public MX routing, SMTPUTF8, AUTH LOGIN/XOAUTH2, inbound AUTH, SPF/DMARC,
-native pooled delivery workers, durable outbound queue integration, multi-recipient
+native pooled delivery workers, multi-recipient
 submission API, graceful server shutdown, and production benchmarks.

@@ -37,8 +37,19 @@ class NativeSMTP(unittest.TestCase):
                     wrong=send("b@example.test","127.0.0.1")
                     self.assertEqual(wrong.returncode,1)
                     self.assertIn("-4",wrong.stdout)
+                    queue=d/(mode+"-queue.db")
+                    def run_queue(*args):
+                        return subprocess.run([str(BIN),*map(str,args)],env=env,capture_output=True,text=True,timeout=20)
+                    queued=run_queue("enqueue",queue,"a@example.test","b@example.test",path)
+                    self.assertEqual(queued.returncode,0,queued.stdout+queued.stderr)
+                    delivered=run_queue("work",queue,"localhost",port,mode)
+                    self.assertEqual(delivered.returncode,0,delivered.stdout+delivered.stderr)
+                    empty=run_queue("work",queue,"localhost",port,mode)
+                    self.assertIn("queue empty",empty.stdout)
+                    with sqlite3.connect(queue) as con:
+                        self.assertEqual(con.execute("SELECT state,attempts FROM native_mail_jobs").fetchall(),[(2,1)])
                     with sqlite3.connect(db) as con:
-                        self.assertEqual(con.execute("SELECT mime FROM native_smtp_inbox").fetchall(),[(message,)])
+                        self.assertEqual(con.execute("SELECT mime FROM native_smtp_inbox").fetchall(),[(message,),(message,)])
                 finally:
                     server.terminate();server.wait(timeout=10);server.stderr.close()
 if __name__=="__main__":unittest.main()

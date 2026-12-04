@@ -16,4 +16,5 @@ int noemailerSmtpSubmit(const uint8_t*,size_t,unsigned,int,int,
 int noemailerSmtpServe(unsigned port,const char* recipient,const char* db,
     const char* cert,const char* key,int implicit,unsigned workers);
 int noemailerSmtpMailbox(const uint8_t*,size_t,int allow_empty);
+int noemailerSmtpValidateMessage(const uint8_t*,size_t);
 #endif

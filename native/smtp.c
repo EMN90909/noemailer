@@ -107,7 +107,7 @@ static int command(uintptr_t h,const char* s,int timeout,Caps* caps) {
     return reply(h,deadline,caps);
 }
 static int rejected(int code) {return code>=400&&code<=599?code:-2;}
-static int valid_mime(const uint8_t* p,size_t n) {
+int noemailerSmtpValidateMessage(const uint8_t* p,size_t n) {
     if(!p||!n||n>LIMIT||n<2||p[n-2]!='\r'||p[n-1]!='\n')return 0;
     size_t count=0;int separator=0;
     for(size_t i=0;i<n;i++) {
@@ -128,7 +128,7 @@ int noemailerSmtpSubmit(const uint8_t* host,size_t hn,unsigned port,int timeout,
     if(!host||!hn||hn>253||!port||port>65535||timeout<100||timeout>300000||
        (mode!=0&&mode!=1)||un>150||pn>150|| (!!un!=!!pn)||
        (un&&(!user||!password||memchr(user,0,un)||memchr(password,0,pn)))||
-       !noemailerSmtpMailbox(from,fn,0)||!noemailerSmtpMailbox(to,tn,0)||!valid_mime(mime,mn))return -1;
+       !noemailerSmtpMailbox(from,fn,0)||!noemailerSmtpMailbox(to,tn,0)||!noemailerSmtpValidateMessage(mime,mn))return -1;
     intptr_t session=noemailerNetConnect(host,hn,port,timeout);
     if(session<0)return -2;
     uintptr_t h=(uintptr_t)session;
