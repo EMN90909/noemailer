@@ -1,0 +1,4 @@
+extern function noemailerSmtpNativeVersion(): int
+extern function noemailerNetClose(handle: usize): void
+if noemailerSmtpNativeVersion() == 1 { print("SMTP_ABI_OK") }
+noemailerNetClose(0 as usize)

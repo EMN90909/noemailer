@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+module noemailer.native.smtp
+// Native package ABI. Requires Noqeri typed extern registry and archive.
+extern function noemailerSmtpNativeVersion(): int
+extern function noemailerSmtpSubmit(host: *u8, hostSize: usize, port: u32, timeout: int, mode: int, user: *u8, userSize: usize, password: *u8, passwordSize: usize, sender: *u8, senderSize: usize, recipient: *u8, recipientSize: usize, mime: *u8, mimeSize: usize): int
+export function noemailer_native_smtp_version(): int { return noemailerSmtpNativeVersion() }
