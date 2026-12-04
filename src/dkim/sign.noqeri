@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// DKIM signing primitives.
-// This module boundary is reserved for the Noqeri implementation.
 module noemailer.dkim.sign
 
-export function noemailer_dkim_sign_module_version(): int { return 1 }
+// Native OpenSSL adapter: caller-owned buffers, no Python.
+// SDK backend must register/link this external before native Noqeri execution.
+extern function noemailerDkimSign(raw: *u8, n: usize, domain: *u8, dn: usize, selector: *u8, sn: usize, pem: *u8, pn: usize, output: *u8, capacity: usize): isize
+
+export function noemailer_dkim_sign_module_version(): int { return 2 }
+export function noemailer_dkim_sign_wire(raw: []u8, domain: []u8, selector: []u8, pem: []u8, output: []u8): isize {
+    if len(raw) == 0 as usize || len(raw) > 26214400 as usize || len(domain) == 0 as usize || len(domain) > 253 as usize || len(selector) == 0 as usize || len(selector) > 63 as usize || len(pem) == 0 as usize || len(pem) > 65536 as usize || len(output) < 2 as usize { return -1 as isize }
+    return noemailerDkimSign(&raw[0 as usize], len(raw), &domain[0 as usize], len(domain), &selector[0 as usize], len(selector), &pem[0 as usize], len(pem), &output[0 as usize], len(output))
+}
