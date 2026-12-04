@@ -21,12 +21,19 @@ function smtp_write(session: usize, bytes: []u8): bool {
 
 function smtp_read_line(session: usize, output: []u8): isize {
     let used: usize = 0 as usize
+    let sawCR: bool = false
     while used < len(output) {
         let one: [u8; 1]
         let count: isize = tls_read(session, slice(one))
-        if count <= 0 as isize { return -1 as isize }
-        if one[0] == 10 as u8 { return used as isize }
-        if one[0] != 13 as u8 {
+        if count != 1 as isize { return -1 as isize }
+        if sawCR {
+            if one[0] == 10 as u8 { return used as isize }
+            return -2 as isize
+        }
+        if one[0] == 10 as u8 { return -2 as isize }
+        if one[0] == 13 as u8 { sawCR = true }
+        else {
+            if used >= 510 as usize { return -2 as isize }
             output[used] = one[0]
             used = used + 1 as usize
         }
@@ -48,11 +55,15 @@ function smtp_expect(session: usize, expected: int): bool {
     let line: [u8; 512]
     let more: bool = true
     let attempts: int = 0
+    let firstCode: int = 0
     while more && attempts < 20 {
         let count: isize = smtp_read_line(session, slice(line))
         if count < 3 as isize { return false }
-        if count == 3 as isize { return smtp_reply_matches(smtp_line_code(slice(line)), expected) }
-        if !smtp_reply_matches(smtp_line_code(slice(line)), expected) { return false }
+        let code: int = smtp_line_code(slice(line))
+        if !smtp_reply_matches(code, expected) { return false }
+        if attempts == 0 { firstCode = code }
+        if code != firstCode { return false }
+        if count == 3 as isize { return true }
         if line[3] != 45 as u8 && line[3] != 32 as u8 { return false }
         more = line[3] == 45 as u8
         attempts = attempts + 1
