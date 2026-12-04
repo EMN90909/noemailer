@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0 */
+#define _DEFAULT_SOURCE
 #include <stddef.h>
 #include <stdio.h>
 /* Provider disabled at compile time unless verified SPF/DKIM dependencies are installed. */
