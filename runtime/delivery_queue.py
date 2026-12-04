@@ -63,6 +63,10 @@ class DeliveryQueue:
                 db.rollback()
                 raise
 
+    def lock_quota(self,db):
+        # SQLite BEGIN IMMEDIATE already serializes writers.
+        pass
+
     def enqueue(self, message):
         if not isinstance(message, Message) or not isinstance(message.data, bytes):
             raise TypeError("expected composed Message")
@@ -76,6 +80,7 @@ class DeliveryQueue:
             raise ValueError("recipient required")
         key, now = uuid.uuid4().hex, time.time()
         with self.transaction() as db:
+            self.lock_quota(db)
             n = db.execute("SELECT count(*) FROM jobs").fetchone()[0]
             size = db.execute("SELECT coalesce(sum(length(data)),0) FROM messages").fetchone()[0]
             if n + len(targets) > self.max_jobs or size + len(message.data) > self.max_bytes:

@@ -7,7 +7,7 @@ import os
 import signal
 import ssl
 import threading
-from delivery_queue import DeliveryQueue
+from queue_backend import open_queue
 from inbound_smtp import Inbox, SMTPServer
 from smtp_transport import SMTPConfig, SMTPPool, compose
 from dkim_signer import sign_file
@@ -38,6 +38,8 @@ def main():
     enqueue.add_argument("--to",action="append",required=True)
     enqueue.add_argument("--subject",default="")
     enqueue.add_argument("--text",default="")
+    for p in (worker,status,enqueue):
+        p.add_argument('--backend',choices=['sqlite','postgresql','noesql'],default='sqlite')
     args=parser.parse_args()
     if args.command=="inbound":
         if bool(args.cert)!=bool(args.key):
@@ -61,7 +63,7 @@ def main():
         except KeyboardInterrupt:
             pass
         return
-    queue=DeliveryQueue(args.db)
+    queue=open_queue(args.backend,os.environ['NOEMAILER_PG_DSN'] if args.backend=='postgresql' else args.db)
     if args.command=="status":
         print(json.dumps(queue.status()))
     elif args.command=="enqueue":
