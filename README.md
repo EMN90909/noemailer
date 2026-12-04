@@ -48,6 +48,10 @@ src/
 
 The optional runtime now includes `runtime/smtp_transport.py`: verified TLS, SMTP password and XOAUTH2 authentication, multipart text/HTML, attachments, inline CID images, To/Cc/Bcc envelopes, per-recipient results, SIZE checks and bounded connection pooling. See [SMTP API](docs/SMTP.md). This is not the native TLS implementation; it does not establish production qualification. The agent approval path remains separate.
 
+## Mail service and concurrency
+
+The optional reference runtime also provides RSA-SHA256 DKIM signing, an async local-recipient SMTP sink, SQLite WAL delivery queues with per-recipient jobs, bounded worker pools and a service CLI. See [mail service setup](docs/MAIL_SERVICE.md). Native Noqeri currently provides DKIM relaxed body canonicalization and queue retry policy, not complete native service implementations. The service is not production-qualified.
+
 ## AI and MCP preview
 
 The native source exposes AI operation/provider identifiers and bounded JSON string quoting in `src/ai/index.noqeri`. Actual provider calls and MCP currently run in the optional Python 3.10+ reference runtime, not inside the Noqeri binary.
@@ -63,7 +67,7 @@ The native source exposes AI operation/provider identifiers and bounded JSON str
 | Deliverability | Content/configuration advisory only, no live DNS or reputation check |
 | Providers | OpenAI, Anthropic, Gemini, Ollama; Knurl via a compatible configured OpenAI-style endpoint |
 | Agent integration | Separate explicit approved SMTP send and read-only IMAP UID fetch |
-| MCP | Local stdio JSON-RPC preview, 11 analysis and parsing tools |
+| MCP | Local stdio JSON-RPC preview, 15 tools (11 analysis/parsing plus 4 local mail development tools) |
 
 Run the reference runtime tests without GitHub Actions:
 
@@ -83,7 +87,7 @@ The `runtime/mail_core.py` module provides multipart MIME, attachments, TLS SMTP
 
 Native changes in this preview include validation of the first local-part byte and length, rejection of unsafe MIME headers, CRLF normalization including bare CR, SMTP reply delimiter and buffer checks, quoted-printable encoding, line-ending utilities, message body offset parsing and retry classification. Native tests are included but have not been executed in the development environment because the Noqeri SDK is unavailable. The Python tests use mocked provider and transport requests; no live delivery or model access was tested.
 
-Outstanding: native HTTP/TLS binding, native AI and MCP execution, DKIM signing/verification, native multipart/IMAP, durable queues, pooling, full OAuth qualification, DNS deliverability, remote Streamable HTTP MCP, and remaining transport placeholders. This preview is not production-qualified.
+Outstanding: native HTTP/TLS binding, native AI and MCP execution, native DKIM signing/verification, native multipart/IMAP, native durable queues, native pooling, full OAuth qualification, DNS deliverability, remote Streamable HTTP MCP, and remaining transport placeholders. This preview is not production-qualified.
 
 ## Build and test
 
@@ -102,7 +106,7 @@ The SMTP module type-checks, but the currently published portable-C backend reje
 
 The stream transport is source-level integrated and type-checked, but it is not linked into the standalone Noqeri executable: its Node-compatible stream, MIME, logger and callback functions are declared as host ABI imports and still need an embedding runtime provider. `test/stream-transport/stream-transport.noqeri` verifies its defaults and public type surface; it is not an end-to-end stream I/O test.
 
-STARTTLS, SMTPUTF8, attachments, multipart/alternative, DNS MX discovery, inbound SMTP, durable queue/retry processing, bounce handling, DKIM signing and the alternate transport implementations remain future implementation work. The source tree is prepared for these modules without claiming they already work.
+Native STARTTLS, SMTPUTF8, attachments, multipart/alternative, DNS MX discovery, inbound SMTP, durable queue/retry processing, bounce handling, DKIM signing and alternate transport implementations remain future implementation work. The source tree is prepared for these modules without claiming they already work.
 
 ## License
 

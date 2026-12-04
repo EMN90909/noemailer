@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — mail services
+
+- Add reference DKIM signing, async local-recipient SMTP, SQLite durable queues and bounded workers.
+- Extend stdio MCP with safe local mail development tools and add service CLI.
+- Add native relaxed DKIM body canonicalization and queue retry policy; full native runtime integration remains outstanding.
+- Add behavioral regression tests; execution not independently verified.
+
+
 ## Unreleased
 
 - Brand NoeMailer as a product of NoeLabs by Noethric.
