@@ -48,9 +48,13 @@ src/
 
 The optional runtime now includes `runtime/smtp_transport.py`: verified TLS, SMTP password and XOAUTH2 authentication, multipart text/HTML, attachments, inline CID images, To/Cc/Bcc envelopes, per-recipient results, SIZE checks and bounded connection pooling. See [SMTP API](docs/SMTP.md). This is not the native TLS implementation; it does not establish production qualification. The agent approval path remains separate.
 
+## Native mail service preview
+
+The Python-free service build uses a Noqeri entry point and native C11 providers for outbound SMTP, DKIM signing, local-recipient inbound STARTTLS/AUTH, SQLite and libpq PostgreSQL queues. An opt-in NoeSQL metadata/spool adapter and optional SPF/DKIM verification plus DMARC discovery are available. See [native qualification and backend setup](docs/NATIVE_QUALIFICATION.md). Run `./scripts/build-service.sh noqeri` with a compatible compiler or `./scripts/qualify-components.sh` for isolated component tests. Full Noqeri executable qualification, live PostgreSQL/NoeSQL integration, authentication provider builds and public MX certification are pending.
+
 ## Mail service and concurrency
 
-The optional reference runtime also provides RSA-SHA256 DKIM signing, an async local-recipient SMTP sink, SQLite WAL delivery queues with per-recipient jobs, bounded worker pools and a service CLI. See [mail service setup](docs/MAIL_SERVICE.md). Native Noqeri currently provides DKIM relaxed body canonicalization and queue retry policy, not complete native service implementations. The service is not production-qualified.
+The optional reference runtime also provides RSA-SHA256 DKIM signing, an async local-recipient SMTP sink, SQLite WAL delivery queues with per-recipient jobs, bounded worker pools and a service CLI. See [mail service setup](docs/MAIL_SERVICE.md). The reference service remains available for compatibility; see the native service preview above. The service is not production-qualified.
 
 ## AI and MCP preview
 

@@ -55,3 +55,7 @@ libspf2 evaluates the actual SMTP peer and envelope identity; OpenDKIM verifies 
 ## Verification record
 
 At the time of this change, the exact committed native/dmarc.c and native/dmarc.h built with GCC -std=c11 -O2 -Wall -Wextra -Werror and passed the offline parser/tree-walk fixture. The exact native/pg_queue.c compiled as an object with the installed libpq/OpenSSL headers. These results do not establish successful PostgreSQL queries. A Noqeri SDK, live PostgreSQL/NoeSQL server, libspf2/OpenDKIM headers and a full checkout were unavailable locally. The full executable suite is committed but must be executed on a machine with those dependencies. No new end-to-end throughput or memory numbers are claimed.
+
+### Additional locally executed component checks
+
+The exact native/inbound.c source (Git blob 256ffd6e1f56d038e9957e1230848a06316ddda3) compiled with GCC -Werror and passed a loopback STARTTLS fixture with an isolated auth-disabled mail-auth stub, password authentication enabled at SMTP level, failed authentication and relay denial, eight concurrent clients, exact persisted bytes, and a 20-message/60-second per-IP limit (21st rejected). The exact native/noesql_queue.c (blob 5ec4f116dffa385be48f48743ddbd434bb697187) compiled with GCC -Werror. Its private spool fixture passed exclusive creation, byte-exact reload and checksum rejection after tampering. This does not test NoeSQL wire compatibility. Reproduce these component checks using ./scripts/qualify-components.sh. Full Noqeri execution and live SQL engine checks remain blocked.
