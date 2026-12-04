@@ -29,4 +29,7 @@ NoemailerSmtpPool* noemailerSmtpPoolOpen(const uint8_t*,size_t,unsigned,int,int,
 int noemailerSmtpPoolSend(NoemailerSmtpPool*,const uint8_t*,size_t,const uint8_t*,size_t,const uint8_t*,size_t);
 void noemailerSmtpPoolClose(NoemailerSmtpPool*);
 int noemailerSmtpServeMX(unsigned,const char*,const char*,const char*,const char*,const char*,unsigned);
+uintptr_t noemailerSmtpPoolOpenABI(const uint8_t*,size_t,unsigned,int,int,const uint8_t*,size_t,const uint8_t*,size_t,int,unsigned,unsigned);
+int noemailerSmtpPoolSendABI(uintptr_t,const uint8_t*,size_t,const uint8_t*,size_t,const uint8_t*,size_t);
+void noemailerSmtpPoolCloseABI(uintptr_t);
 #endif

@@ -17,3 +17,21 @@ jobs:
         run: sh scripts/build-native-smtp.sh
       - name: Exercise local TLS SMTP, SQLite queue and failure paths
         run: python3 test/test_native_smtp.py -v
+  loom-static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: EMN90909/Noqeri
+          ref: 86cba0702808ec784dadaf612745e38735188382
+          path: compiler
+      - name: Install native dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential cmake pkg-config libssl-dev libsqlite3-dev openssl binutils
+      - name: Build pinned compiler
+        run: |
+          cmake -S compiler -B compiler/build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+          cmake --build compiler/build --target noqeri -j2
+      - name: Link and exercise static Loom binary
+        run: NOQERI="$PWD/compiler/build/noqeri" sh scripts/build-loom-smtp.sh

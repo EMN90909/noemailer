@@ -310,3 +310,12 @@ int noemailerSmtpSubmit(const uint8_t* host,size_t hn,unsigned port,int timeout,
     noemailerSmtpPoolClose(p);
     return result;
 }
+
+uintptr_t noemailerSmtpPoolOpenABI(const uint8_t* host,size_t hn,unsigned port,int timeout,int mode,
+    const uint8_t* user,size_t un,const uint8_t* secret,size_t pn,int auth,unsigned capacity,unsigned max_messages) {
+    return (uintptr_t)noemailerSmtpPoolOpen(host,hn,port,timeout,mode,user,un,secret,pn,auth,capacity,max_messages);
+}
+int noemailerSmtpPoolSendABI(uintptr_t p,const uint8_t* from,size_t fn,const uint8_t* to,size_t tn,const uint8_t* mime,size_t mn) {
+    return noemailerSmtpPoolSend((NoemailerSmtpPool*)p,from,fn,to,tn,mime,mn);
+}
+void noemailerSmtpPoolCloseABI(uintptr_t p){noemailerSmtpPoolClose((NoemailerSmtpPool*)p);}

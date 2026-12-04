@@ -53,10 +53,10 @@ Retryable 4xx and pre-terminator I/O failures get capped exponential delays and
 an eight-attempt limit. Ambiguous acknowledgements are quarantined. Recovery
 is an explicit offline operation, never run with active workers. The operator
 must supervise/schedule worker invocations and enforce the trusted SMTP endpoint.
-No persistent connection reuse or automatic worker supervision is provided.
+Automatic worker supervision is not provided; see work-pool below.
 
-Missing: public MX routing, SMTPUTF8, AUTH LOGIN/XOAUTH2, inbound AUTH, SPF/DMARC,
-native pooled delivery workers, multi-recipient
+Missing: outbound MX routing, inbound AUTH, SPF/DMARC,
+automatic worker supervision, multi-recipient
 submission API, graceful server shutdown, and production benchmarks.
 
 
