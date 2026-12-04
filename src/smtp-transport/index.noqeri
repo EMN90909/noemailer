@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 module noemailer.smtp_transport
 
-import "std/tls"
+import "../native/net.noqeri"
 import "../mailer/index.noqeri"
 import "../mime-funcs/index.noqeri"
 import "../base64/index.noqeri"
@@ -126,7 +126,34 @@ function smtp_auth_plain(session: usize, username: []u8, password: []u8): bool {
 
 export function noemailer_smtp_protocol_version(): int { return 1 }
 
-export function noemailer_smtp_send(config: NoemailerSmtpConfig, from: []u8, to: []u8, subject: []u8, body: []u8): int {
+function smtp_expect_starttls(session: usize): bool {
+    let line: [u8; 512]
+    let keyword: [u8; 8] = [83 as u8,84 as u8,65 as u8,82 as u8,84 as u8,84 as u8,76 as u8,83 as u8]
+    let seen: bool = false
+    let attempts: int = 0
+    while attempts < 20 {
+        let n: isize = smtp_read_line(session,slice(line))
+        if n < 3 as isize || smtp_line_code(slice(line)) != 250 { return false }
+        if n == 3 as isize { return seen }
+        if line[3] != 45 as u8 && line[3] != 32 as u8 { return false }
+        if n == 12 as isize && attempts > 0 {
+            let i: usize = 0 as usize
+            let matches: bool = true
+            while i < 8 as usize {
+                let c: u8 = line[i + 4 as usize]
+                if c >= 97 as u8 && c <= 122 as u8 { c = c - 32 as u8 }
+                if c != keyword[i] { matches = false }
+                i = i + 1 as usize
+            }
+            if matches { seen = true }
+        }
+        if line[3] == 32 as u8 { return seen }
+        attempts = attempts + 1
+    }
+    return false
+}
+
+function smtp_send_mode(config: NoemailerSmtpConfig, from: []u8, to: []u8, subject: []u8, body: []u8, starttls: bool): int {
     if !noemailer_email_valid(from) || !noemailer_email_valid(to) { return -1 }
     if !noemailer_header_safe(subject) || !noemailer_body_valid(body) { return -2 }
     if textLength(config.host) == 0 as usize || config.port == 0 as u32 || config.port > 65535 as u32 || config.timeoutMillis <= 0 as i64 || !noemailer_header_safe(config.ehloName) { return -3 }
@@ -136,14 +163,24 @@ export function noemailer_smtp_send(config: NoemailerSmtpConfig, from: []u8, to:
     let message: [u8; 40000]
     let messageLength: isize = noemailer_mime_build(from, to, subject, body, slice(message))
     if messageLength < 0 as isize { return -18 }
-    let session: isize = tls_connect(config.host, config.port, config.timeoutMillis)
+    let session: isize = -1 as isize
+    if starttls { session = noemailer_tcp_connect(config.host,config.port,config.timeoutMillis) }
+    else { session = tls_connect(config.host,config.port,config.timeoutMillis) }
     if session < 0 as isize { return -10 }
     let handle: usize = session as usize
-    if !tls_peer_verified(handle) { tls_close(handle) return -11 }
+    if !starttls && !tls_peer_verified(handle) { tls_close(handle) return -11 }
     if !smtp_expect(handle, 220) { tls_close(handle) return -12 }
 
     let ehloPrefix: [u8; 5] = [69 as u8,72 as u8,76 as u8,79 as u8,32 as u8]
-    if !smtp_send_command(handle, slice(ehloPrefix), config.ehloName) || !smtp_expect(handle, 250) { tls_close(handle) return -13 }
+    if !smtp_send_command(handle, slice(ehloPrefix), config.ehloName) { tls_close(handle) return -13 }
+    if starttls {
+        if !smtp_expect_starttls(handle) { tls_close(handle) return -21 }
+        let upgrade: [u8; 10] = [83 as u8,84 as u8,65 as u8,82 as u8,84 as u8,84 as u8,76 as u8,83 as u8,13 as u8,10 as u8]
+        if !smtp_write(handle,slice(upgrade)) || !smtp_expect(handle,220) || !noemailer_starttls(handle,config.host) || !tls_peer_verified(handle) { tls_close(handle) return -21 }
+        if !smtp_send_command(handle,slice(ehloPrefix),config.ehloName) || !smtp_expect(handle,250) { tls_close(handle) return -13 }
+    } else {
+        if !smtp_expect(handle,250) { tls_close(handle) return -13 }
+    }
 
     if len(config.username) > 0 as usize {
         if !smtp_auth_plain(handle, config.username, config.password) { tls_close(handle) return -14 }
@@ -181,4 +218,11 @@ export function noemailer_smtp_send(config: NoemailerSmtpConfig, from: []u8, to:
     smtp_expect(handle, 221)
     tls_close(handle)
     return 0
+}
+
+export function noemailer_smtp_send(config: NoemailerSmtpConfig, from: []u8, to: []u8, subject: []u8, body: []u8): int {
+    return smtp_send_mode(config,from,to,subject,body,false)
+}
+export function noemailer_smtp_send_starttls(config: NoemailerSmtpConfig, from: []u8, to: []u8, subject: []u8, body: []u8): int {
+    return smtp_send_mode(config,from,to,subject,body,true)
 }

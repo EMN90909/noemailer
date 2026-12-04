@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+module noemailer.native.net
+extern function noemailerNetConnect(host: *u8, n: usize, port: u32, timeout: int): isize
+extern function noemailerNetStartTLS(handle: usize, host: *u8, n: usize): int
+extern function noemailerNetRead(handle: usize, data: *u8, n: usize): isize
+extern function noemailerNetWrite(handle: usize, data: *u8, n: usize): isize
+extern function noemailerNetVerified(handle: usize): int
+extern function noemailerNetClose(handle: usize): void
+
+export function noemailer_tcp_connect(host: string, port: u32, timeout: i64): isize {
+    let bytes: [u8; 254]
+    let n: usize = textLength(host)
+    if n == 0 as usize || n >= len(bytes) || timeout <= 0 as i64 || timeout > 300000 as i64 { return -1 as isize }
+    if stringToBytes(host,&bytes[0 as usize],len(bytes)) != n { return -1 as isize }
+    return noemailerNetConnect(&bytes[0 as usize],n,port,timeout as int)
+}
+export function noemailer_starttls(handle: usize, host: string): bool {
+    let bytes: [u8; 254]
+    let n: usize = textLength(host)
+    if n == 0 as usize || n >= len(bytes) { return false }
+    if stringToBytes(host,&bytes[0 as usize],len(bytes)) != n { return false }
+    return noemailerNetStartTLS(handle,&bytes[0 as usize],n) == 1
+}
+export function tls_connect(host: string, port: u32, timeout: i64): isize {
+    let h: isize = noemailer_tcp_connect(host,port,timeout)
+    if h < 0 as isize { return h }
+    if !noemailer_starttls(h as usize,host) { noemailerNetClose(h as usize) return -1 as isize }
+    return h
+}
+export function tls_read(handle: usize, buffer: []u8): isize {
+    if len(buffer) == 0 as usize { return 0 as isize }
+    return noemailerNetRead(handle,&buffer[0 as usize],len(buffer))
+}
+export function tls_write_all(handle: usize, buffer: []u8): isize {
+    let offset: usize = 0 as usize
+    while offset < len(buffer) {
+        let n: isize = noemailerNetWrite(handle,&buffer[offset],len(buffer)-offset)
+        if n <= 0 as isize || n as usize > len(buffer)-offset { return -1 as isize }
+        offset = offset + n as usize
+    }
+    return offset as isize
+}
+export function tls_peer_verified(handle: usize): bool { return noemailerNetVerified(handle) == 1 }
+export function tls_close(handle: usize): void { noemailerNetClose(handle) }
