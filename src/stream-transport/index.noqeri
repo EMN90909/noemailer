@@ -1,6 +1,925 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Raw message stream transport.
-// This module boundary is reserved for the Noqeri implementation.
-module noemailer.stream_transport
+// Nodemailer-compatible stream transport, translated to Noqeri.
+// Node.js stream, MIME and logger operations are provided by the host runtime.
 
-export function noemailer_stream_transport_module_version(): int { return 1 }
+module nodemailer.stream_transport
+
+import "std/format"
+import "../mailer/index.noqeri"
+import "../mime-node/le-unix.noqeri"
+import "../mime-node/le-windows.noqeri"
+import "../shared/index.noqeri"
+import "../errors.noqeri"
+
+
+// ============================================================
+// TYPES
+// ============================================================
+
+// Host handles represent Node.js objects and callbacks.
+// Zero is used as the null handle.
+
+record TransportOptions {
+    handle: usize
+    component: string
+}
+
+record SendMailOptions {
+    handle: usize
+}
+
+record SentMessageInfo {
+    handle: usize
+}
+
+record Logger {
+    handle: usize
+}
+
+record ExternalLogger {
+    handle: usize
+}
+
+record Mail {
+    handle: usize
+}
+
+record Readable {
+    handle: usize
+}
+
+record Buffer {
+    handle: usize
+}
+
+record MimeNodeEnvelope {
+    handle: usize
+}
+
+record MimeNodeMessage {
+    handle: usize
+}
+
+record MailMessage {
+    handle: usize
+    message: MimeNodeMessage
+}
+
+record StreamTransportOptions {
+    transportOptions: TransportOptions
+
+    streamTransport: bool
+    hasStreamTransport: bool
+
+    buffer: bool
+    hasBuffer: bool
+
+    newline: string
+    hasNewline: bool
+}
+
+record StreamSentMessageInfo {
+    sentMessageInfo: SentMessageInfo
+
+    envelope: MimeNodeEnvelope
+    messageId: string
+
+    message: usize
+    messageIsBuffer: bool
+}
+
+record StreamTransport {
+    mailer: Mail
+
+    options: StreamTransportOptions
+
+    name: string
+    version: string
+
+    logger: Logger
+    winbreak: bool
+}
+
+// Original type aliases.
+record StreamTransportOptionsAlias {
+    value: StreamTransportOptions
+}
+
+record StreamTransportMailOptions {
+    value: SendMailOptions
+}
+
+record StreamTransportSentMessageInfo {
+    value: StreamSentMessageInfo
+}
+
+
+// ============================================================
+// NODE.JS HOST FUNCTIONS
+// ============================================================
+
+// Package information.
+extern function packageDataVersion(): string
+
+// Shared logger.
+extern function sharedGetLogger(options: usize, component: string): usize
+
+extern function sharedLoggerInfo(
+    logger: usize,
+    metadata: usize,
+    message: string,
+    argument1: string,
+    argument2: string,
+    argument3: string
+): void
+
+extern function sharedLoggerError(
+    logger: usize,
+    metadata: usize,
+    message: string,
+    argument1: string,
+    argument2: string
+): void
+
+extern function sharedLogMetadata(
+    transaction: string,
+    messageId: string,
+    error: usize
+): usize
+
+// String utilities.
+extern function nodeStringLower(value: string): string
+extern function nodeBytesToString(value: []u8, length: usize): string
+
+// Recipient arrays.
+extern function nodeStringArrayEmpty(): usize
+extern function nodeStringArrayFromHandle(value: usize): usize
+extern function nodeStringArrayLength(value: usize): usize
+extern function nodeStringArraySpliceFrom(
+    value: usize,
+    start: usize
+): usize
+
+extern function nodeStringArrayPush(
+    value: usize,
+    item: string
+): void
+
+extern function nodeStringArrayJoin(
+    value: usize,
+    separator: string
+): string
+
+// MIME message APIs.
+extern function mimeMessageSetKeepBcc(
+    message: usize,
+    enabled: bool
+): void
+
+extern function mimeMessageGetEnvelope(
+    message: usize
+): usize
+
+extern function mimeMessageId(
+    message: usize
+): string
+
+extern function mimeEnvelopeGetTo(
+    envelope: usize
+): usize
+
+// Stream APIs.
+extern function nodeReadableCreateReadStream(
+    message: usize,
+    output: *usize,
+    error: *usize
+): bool
+
+extern function nodeReadableOnce(
+    stream: usize,
+    event: string,
+    callback: usize
+): void
+
+extern function nodeReadableOn(
+    stream: usize,
+    event: string,
+    callback: usize
+): void
+
+extern function nodeReadableRead(
+    stream: usize
+): usize
+
+extern function nodeReadablePipe(
+    source: usize,
+    destination: usize
+): usize
+
+extern function nodeReadableEmitError(
+    stream: usize,
+    error: usize
+): void
+
+extern function nodeReadableErrorMessage(
+    error: usize
+): string
+
+// Line-ending transforms.
+extern function leWindowsCreate(): usize
+extern function leUnixCreate(): usize
+
+// Buffer APIs.
+extern function nodeBufferListCreate(): usize
+
+extern function nodeBufferListPush(
+    chunks: usize,
+    chunk: usize
+): void
+
+extern function nodeBufferLength(
+    chunk: usize
+): usize
+
+extern function nodeBufferConcat(
+    chunks: usize,
+    totalLength: usize
+): usize
+
+// Deferred execution.
+extern function nodeSetImmediate(
+    callback: usize
+): void
+
+// Callback registry.
+extern function nodeCallbackCreate(
+    name: string,
+    context: usize
+): usize
+
+// Send callback.
+extern function nodeSendDone(
+    callback: usize,
+    error: usize,
+    info: *StreamSentMessageInfo,
+    hasInfo: bool
+): void
+
+// Context management.
+extern function streamSendContextCreate(
+    transport: *StreamTransport,
+    mail: *MailMessage,
+    done: usize
+): usize
+
+extern function streamSendContextTransport(
+    context: usize
+): *StreamTransport
+
+extern function streamSendContextMail(
+    context: usize
+): *MailMessage
+
+extern function streamSendContextDone(
+    context: usize
+): usize
+
+extern function streamSendContextEnvelope(
+    context: usize
+): usize
+
+extern function streamSendContextMessageId(
+    context: usize
+): string
+
+extern function streamSendContextSource(
+    context: usize
+): usize
+
+extern function streamSendContextSetSource(
+    context: usize,
+    source: usize
+): void
+
+extern function streamSendContextSetStream(
+    context: usize,
+    stream: usize
+): void
+
+extern function streamSendContextStream(
+    context: usize
+): usize
+
+extern function streamSendContextChunks(
+    context: usize
+): usize
+
+extern function streamSendContextSetChunks(
+    context: usize,
+    chunks: usize
+): void
+
+extern function streamSendContextChunkLength(
+    context: usize
+): usize
+
+extern function streamSendContextAddChunkLength(
+    context: usize,
+    length: usize
+): void
+
+// Error storage.
+extern function streamSendContextSetError(
+    context: usize,
+    error: usize
+): void
+
+extern function streamSendContextError(
+    context: usize
+): usize
+
+
+// ============================================================
+// DEFAULT OPTIONS
+// ============================================================
+
+export function stream_transport_default_options(): StreamTransportOptions {
+    let options: StreamTransportOptions
+
+    options.transportOptions.handle = 0 as usize
+    options.transportOptions.component = "stream-transport"
+
+    options.streamTransport = false
+    options.hasStreamTransport = false
+
+    options.buffer = false
+    options.hasBuffer = false
+
+    options.newline = ""
+    options.hasNewline = false
+
+    return options
+}
+
+
+// ============================================================
+// CONSTRUCTOR
+// ============================================================
+
+// Original:
+// constructor(options?: StreamTransportOptions)
+
+export function stream_transport_construct(
+    transport: *StreamTransport,
+    options: *StreamTransportOptions
+): bool {
+    if transport == null {
+        return false
+    }
+
+    let actualOptions: StreamTransportOptions
+
+    if options == null {
+        actualOptions = stream_transport_default_options()
+    } else {
+        actualOptions = *options
+    }
+
+    transport.options = actualOptions
+
+    transport.name = "StreamTransport"
+    transport.version = packageDataVersion()
+
+    let component: string =
+        transport.options.transportOptions.component
+
+    if textLength(component) == 0 as usize {
+        component = "stream-transport"
+    }
+
+    transport.logger.handle = sharedGetLogger(
+        transport.options.transportOptions.handle,
+        component
+    )
+
+    let newline: string = ""
+
+    if transport.options.hasNewline {
+        newline = nodeStringLower(transport.options.newline)
+    }
+
+    transport.winbreak =
+        newline == "win" ||
+        newline == "windows" ||
+        newline == "dos" ||
+        newline == "\r\n"
+
+    return true
+}
+
+
+// ============================================================
+// SEND
+// ============================================================
+
+// Original:
+// send(mail, done): void
+
+export function stream_transport_send(
+    transport: *StreamTransport,
+    mail: *MailMessage,
+    done: usize
+): void {
+    if transport == null || mail == null || done == 0 as usize {
+        return
+    }
+
+    mimeMessageSetKeepBcc(
+        mail.message.handle,
+        true
+    )
+
+    let envelope: usize =
+        mimeMessageGetEnvelope(mail.message.handle)
+
+    let messageId: string =
+        mimeMessageId(mail.message.handle)
+
+    let envelopeTo: usize =
+        mimeEnvelopeGetTo(envelope)
+
+    let recipients: usize =
+        nodeStringArrayEmpty()
+
+    if envelopeTo != 0 as usize {
+        recipients = nodeStringArrayFromHandle(envelopeTo)
+    }
+
+    if nodeStringArrayLength(recipients) > 3 as usize {
+        let removed: usize =
+            nodeStringArraySpliceFrom(recipients, 2 as usize)
+
+        let countBuffer: [u8; 24]
+        let countLength: isize =
+            format_u64_decimal(removed as u64, slice(countBuffer))
+
+        if countLength < 0 as isize {
+            nodeSendDone(done, -1 as usize, null, false)
+            return
+        }
+
+        let countText: string =
+            nodeBytesToString(slice(countBuffer), countLength as usize)
+
+        nodeStringArrayPush(
+            recipients,
+            "...and " + countText + " more"
+        )
+    }
+
+    let metadata: usize =
+        sharedLogMetadata(
+            "send",
+            messageId,
+            0 as usize
+        )
+
+    let lineBreak: string = "<LF>"
+    if transport.winbreak {
+        lineBreak = "<CR><LF>"
+    }
+
+    sharedLoggerInfo(
+        transport.logger.handle,
+        metadata,
+        "Sending message %s to <%s> using %s line breaks",
+        messageId,
+        nodeStringArrayJoin(recipients, ", "),
+        lineBreak
+    )
+
+    let context: usize =
+        streamSendContextCreate(
+            transport,
+            mail,
+            done
+        )
+
+    let deferred: usize =
+        nodeCallbackCreate(
+            "stream_transport_send_deferred",
+            context
+        )
+
+    nodeSetImmediate(deferred)
+}
+
+
+// ============================================================
+// DEFERRED SEND
+// ============================================================
+
+export function stream_transport_send_deferred(
+    context: usize
+): void {
+    let transport: *StreamTransport =
+        streamSendContextTransport(context)
+
+    let mail: *MailMessage =
+        streamSendContextMail(context)
+
+    let done: usize =
+        streamSendContextDone(context)
+
+    if transport == null || mail == null {
+        return
+    }
+
+    let sourceStream: usize = 0 as usize
+    let stream: usize = 0 as usize
+    let createError: usize = 0 as usize
+
+    let created: bool =
+        nodeReadableCreateReadStream(
+            mail.message.handle,
+            &sourceStream,
+            &createError
+        )
+
+    if !created {
+        let messageId: string =
+            streamSendContextMessageId(context)
+
+        let errorMessage: string =
+            nodeReadableErrorMessage(createError)
+
+        let metadata: usize =
+            sharedLogMetadata(
+                "send",
+                messageId,
+                createError
+            )
+
+        sharedLoggerError(
+            transport.logger.handle,
+            metadata,
+            "Creating send stream failed for %s. %s",
+            messageId,
+            errorMessage
+        )
+
+        nodeSendDone(
+            done,
+            createError,
+            null,
+            false
+        )
+
+        return
+    }
+
+    stream = sourceStream
+
+    streamSendContextSetSource(
+        context,
+        sourceStream
+    )
+
+    streamSendContextSetStream(
+        context,
+        stream
+    )
+
+    if transport.options.hasNewline &&
+       textLength(transport.options.newline) > 0 as usize {
+
+        let transform: usize
+
+        if transport.winbreak {
+            transform = leWindowsCreate()
+        } else {
+            transform = leUnixCreate()
+        }
+
+        stream = nodeReadablePipe(
+            sourceStream,
+            transform
+        )
+
+        streamSendContextSetStream(
+            context,
+            stream
+        )
+
+        let sourceErrorCallback: usize =
+            nodeCallbackCreate(
+                "stream_transport_source_error",
+                context
+            )
+
+        nodeReadableOnce(
+            sourceStream,
+            "error",
+            sourceErrorCallback
+        )
+    }
+
+    if !transport.options.buffer {
+        let errorCallback: usize =
+            nodeCallbackCreate(
+                "stream_transport_stream_error",
+                context
+            )
+
+        nodeReadableOnce(
+            stream,
+            "error",
+            errorCallback
+        )
+
+        let info: StreamSentMessageInfo
+
+        info.sentMessageInfo.handle = 0 as usize
+        info.envelope.handle =
+            streamSendContextEnvelope(context)
+
+        info.messageId =
+            streamSendContextMessageId(context)
+
+        info.message = stream
+        info.messageIsBuffer = false
+
+        nodeSendDone(
+            done,
+            0 as usize,
+            &info,
+            true
+        )
+
+        return
+    }
+
+    let chunks: usize =
+        nodeBufferListCreate()
+
+    streamSendContextSetChunks(
+        context,
+        chunks
+    )
+
+    let readableCallback: usize =
+        nodeCallbackCreate(
+            "stream_transport_buffer_readable",
+            context
+        )
+
+    nodeReadableOn(
+        stream,
+        "readable",
+        readableCallback
+    )
+
+    let bufferErrorCallback: usize =
+        nodeCallbackCreate(
+            "stream_transport_buffer_error",
+            context
+        )
+
+    nodeReadableOnce(
+        stream,
+        "error",
+        bufferErrorCallback
+    )
+
+    let endCallback: usize =
+        nodeCallbackCreate(
+            "stream_transport_buffer_end",
+            context
+        )
+
+    nodeReadableOn(
+        stream,
+        "end",
+        endCallback
+    )
+}
+
+
+// ============================================================
+// SOURCE STREAM ERROR
+// ============================================================
+
+export function stream_transport_source_error(
+    context: usize,
+    error: usize
+): void {
+    let stream: usize =
+        streamSendContextStream(context)
+
+    if stream == 0 as usize {
+        return
+    }
+
+    nodeReadableEmitError(
+        stream,
+        error
+    )
+}
+
+
+// ============================================================
+// STREAM MODE ERROR
+// ============================================================
+
+export function stream_transport_stream_error(
+    context: usize,
+    error: usize
+): void {
+    let transport: *StreamTransport =
+        streamSendContextTransport(context)
+
+    if transport == null {
+        return
+    }
+
+    let messageId: string =
+        streamSendContextMessageId(context)
+
+    let errorMessage: string =
+        nodeReadableErrorMessage(error)
+
+    let metadata: usize =
+        sharedLogMetadata(
+            "send",
+            messageId,
+            error
+        )
+
+    sharedLoggerError(
+        transport.logger.handle,
+        metadata,
+        "Failed creating message for %s. %s",
+        messageId,
+        errorMessage
+    )
+}
+
+
+// ============================================================
+// BUFFER READABLE EVENT
+// ============================================================
+
+export function stream_transport_buffer_readable(
+    context: usize
+): void {
+    let stream: usize =
+        streamSendContextStream(context)
+
+    let chunks: usize =
+        streamSendContextChunks(context)
+
+    if stream == 0 as usize || chunks == 0 as usize {
+        return
+    }
+
+    let chunk: usize =
+        nodeReadableRead(stream)
+
+    while chunk != 0 as usize {
+        nodeBufferListPush(
+            chunks,
+            chunk
+        )
+
+        let length: usize =
+            nodeBufferLength(chunk)
+
+        streamSendContextAddChunkLength(
+            context,
+            length
+        )
+
+        chunk = nodeReadableRead(stream)
+    }
+}
+
+
+// ============================================================
+// BUFFER ERROR EVENT
+// ============================================================
+
+export function stream_transport_buffer_error(
+    context: usize,
+    error: usize
+): void {
+    let transport: *StreamTransport =
+        streamSendContextTransport(context)
+
+    let done: usize =
+        streamSendContextDone(context)
+
+    if transport == null || done == 0 as usize || streamSendContextError(context) != 0 as usize {
+        return
+    }
+
+    streamSendContextSetError(context, error)
+
+    let messageId: string =
+        streamSendContextMessageId(context)
+
+    let errorMessage: string =
+        nodeReadableErrorMessage(error)
+
+    let metadata: usize =
+        sharedLogMetadata(
+            "send",
+            messageId,
+            error
+        )
+
+    sharedLoggerError(
+        transport.logger.handle,
+        metadata,
+        "Failed creating message for %s. %s",
+        messageId,
+        errorMessage
+    )
+
+    nodeSendDone(
+        done,
+        error,
+        null,
+        false
+    )
+}
+
+
+// ============================================================
+// BUFFER END EVENT
+// ============================================================
+
+export function stream_transport_buffer_end(
+    context: usize
+): void {
+    let done: usize =
+        streamSendContextDone(context)
+
+    let chunks: usize =
+        streamSendContextChunks(context)
+
+    if streamSendContextError(context) != 0 as usize {
+        return
+    }
+
+    let chunkLength: usize =
+        streamSendContextChunkLength(context)
+
+    if done == 0 as usize || chunks == 0 as usize {
+        return
+    }
+
+    let message: usize =
+        nodeBufferConcat(
+            chunks,
+            chunkLength
+        )
+
+    let info: StreamSentMessageInfo
+
+    info.sentMessageInfo.handle = 0 as usize
+
+    info.envelope.handle =
+        streamSendContextEnvelope(context)
+
+    info.messageId =
+        streamSendContextMessageId(context)
+
+    info.message = message
+    info.messageIsBuffer = true
+
+    nodeSendDone(
+        done,
+        0 as usize,
+        &info,
+        true
+    )
+}
+
+
+// ============================================================
+// TYPE EXPORT EQUIVALENTS
+// ============================================================
+
+// Noqeri uses explicit records instead of TypeScript namespaces/type aliases.
+
+export function stream_transport_options_type(): int {
+    return 1
+}
+
+export function stream_transport_mail_options_type(): int {
+    return 2
+}
+
+export function stream_transport_sent_message_info_type(): int {
+    return 3
+}

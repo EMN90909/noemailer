@@ -38,6 +38,7 @@ src/
 - `src/base64/index.noqeri`: Base64 encoding used by SMTP AUTH PLAIN and the tests.
 - `src/mime-funcs/index.noqeri`: bounded plain-text MIME serialization, CRLF normalization and SMTP dot transparency.
 - `src/smtp-transport/index.noqeri`: SMTP transaction source for implicit TLS, EHLO, optional AUTH PLAIN, MAIL FROM, RCPT TO, DATA and QUIT.
+- `src/stream-transport/index.noqeri`: Nodemailer-compatible readable-stream and buffered-message transport module. Its Node.js stream, MIME, logger and callback operations are explicitly declared host ABI functions.
 - `test/mailer/validation.noqeri` and `test/mime-node/mime.noqeri`: executable validation and MIME/Base64 behavior tests.
 - The remaining mirrored files establish source-module boundaries. Their presence and successful type-checking do **not** imply that their feature implementations are complete; the structural smoke tests are not substitutes for behavioral tests.
 
@@ -55,6 +56,8 @@ The scripts type-check every source module, all test files and all examples. The
 ## Native transport limitation
 
 The SMTP module type-checks, but the currently published portable-C backend rejects the `tlsConnect` external because no native ABI provider is registered for that standard-library call. Therefore the current single binary is the validated message/MIME core, **not yet a production email sender**. Completing the native Noqeri TCP/TLS provider and compiler ABI integration is the next transport milestone.
+
+The stream transport is source-level integrated and type-checked, but it is not linked into the standalone Noqeri executable: its Node-compatible stream, MIME, logger and callback functions are declared as host ABI imports and still need an embedding runtime provider. `test/stream-transport/stream-transport.noqeri` verifies its defaults and public type surface; it is not an end-to-end stream I/O test.
 
 STARTTLS, SMTPUTF8, attachments, multipart/alternative, DNS MX discovery, inbound SMTP, durable queue/retry processing, bounce handling, DKIM signing and the alternate transport implementations remain future implementation work. The source tree is prepared for these modules without claiming they already work.
 

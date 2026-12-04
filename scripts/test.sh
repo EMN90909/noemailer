@@ -13,3 +13,4 @@ for example in $(find examples -type f -name '*.noqeri' | sort); do
 done
 noqeri run test/mailer/validation.noqeri
 noqeri run test/mime-node/mime.noqeri
+noqeri run test/stream-transport/stream-transport.noqeri

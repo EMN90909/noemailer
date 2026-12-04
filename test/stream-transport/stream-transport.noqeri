@@ -1,4 +1,22 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Structural smoke test: Stream transport module boundary.
-function main(): int { print("Stream transport module boundary: present") return 0 }
+// Stream transport defaults and public type-surface tests.
+import "../../src/stream-transport/index.noqeri"
+
+function main(): int {
+    let options: StreamTransportOptions = stream_transport_default_options()
+
+    if options.transportOptions.component != "stream-transport" { return 1 }
+    if options.transportOptions.handle != 0 as usize { return 2 }
+    if options.streamTransport || options.hasStreamTransport { return 3 }
+    if options.buffer || options.hasBuffer { return 4 }
+    if options.hasNewline || textLength(options.newline) != 0 as usize { return 5 }
+
+    if stream_transport_options_type() != 1 { return 6 }
+    if stream_transport_mail_options_type() != 2 { return 7 }
+    if stream_transport_sent_message_info_type() != 3 { return 8 }
+
+    print("Noemailer stream transport tests passed")
+    return 0
+}
+
 print(main())
