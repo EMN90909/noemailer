@@ -1,6 +1,21 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Unix line-ending normalization.
-// This module boundary is reserved for the Noqeri implementation.
 module noemailer.mime_node.le_unix
 
 export function noemailer_mime_node_le_unix_module_version(): int { return 1 }
+
+export function noemailer_normalize_lf(input: []u8, output: []u8): isize {
+    let i: usize = 0 as usize
+    let used: usize = 0 as usize
+    while i < len(input) {
+        if used >= len(output) { return -1 as isize }
+        let c: u8 = input[i]
+        if c == 13 as u8 {
+            output[used] = 10 as u8
+            if i + 1 as usize < len(input) && input[i + 1 as usize] == 10 as u8 { i = i + 1 as usize }
+        } else { output[used] = c }
+        used = used + 1 as usize
+        i = i + 1 as usize
+    }
+    return used as isize
+}

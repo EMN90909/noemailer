@@ -5,3 +5,7 @@ build/
 *.dylib
 *.dll
 *.exe
+
+__pycache__/
+*.py[cod]
+.env

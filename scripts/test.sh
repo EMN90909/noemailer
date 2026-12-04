@@ -14,3 +14,5 @@ done
 noqeri run test/mailer/validation.noqeri
 noqeri run test/mime-node/mime.noqeri
 noqeri run test/stream-transport/stream-transport.noqeri
+
+noqeri run test/ai/ai.noqeri

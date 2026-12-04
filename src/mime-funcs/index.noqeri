@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 module noemailer.mime_funcs
 
+import "../mailer/index.noqeri"
+
 function mime_append(output: []u8, used: *usize, value: []u8): bool {
-    if used == null || used[0] + len(value) > len(output) { return false }
+    if used == null || used[0] > len(output) || len(value) > len(output) - used[0] { return false }
     let i: usize = 0 as usize
     while i < len(value) {
         output[used[0]] = value[i]
@@ -13,6 +15,7 @@ function mime_append(output: []u8, used: *usize, value: []u8): bool {
 }
 
 export function noemailer_mime_build(from: []u8, to: []u8, subject: []u8, body: []u8, output: []u8): isize {
+    if !noemailer_email_valid(from) || !noemailer_email_valid(to) || !noemailer_header_safe(subject) || !noemailer_body_valid(body) { return -2 as isize }
     let used: usize = 0 as usize
     let fromHeader: [u8; 6] = [70 as u8,114 as u8,111 as u8,109 as u8,58 as u8,32 as u8]
     let toHeader: [u8; 4] = [84 as u8,111 as u8,58 as u8,32 as u8]
@@ -27,28 +30,21 @@ export function noemailer_mime_build(from: []u8, to: []u8, subject: []u8, body: 
     if !mime_append(output, &used, slice(crlf)) || !mime_append(output, &used, slice(mimeHeader)) || !mime_append(output, &used, slice(contentHeader)) || !mime_append(output, &used, slice(transferHeader)) { return -1 as isize }
 
     let lineStart: bool = true
-    let previousCR: bool = false
     let i: usize = 0 as usize
     while i < len(body) {
         let c: u8 = body[i]
-        if lineStart && c == 46 as u8 {
-            let dot: [u8; 1] = [46 as u8]
-            if !mime_append(output, &used, slice(dot)) { return -1 as isize }
-        }
-        if c == 10 as u8 {
-            if !previousCR {
-                let cr: [u8; 1] = [13 as u8]
-                if !mime_append(output, &used, slice(cr)) { return -1 as isize }
-            }
-            let lf: [u8; 1] = [10 as u8]
-            if !mime_append(output, &used, slice(lf)) { return -1 as isize }
+        if c == 13 as u8 || c == 10 as u8 {
+            if !mime_append(output, &used, slice(crlf)) { return -1 as isize }
+            if c == 13 as u8 && i + 1 as usize < len(body) && body[i + 1 as usize] == 10 as u8 { i = i + 1 as usize }
             lineStart = true
-            previousCR = false
         } else {
+            if lineStart && c == 46 as u8 {
+                let dot: [u8; 1] = [46 as u8]
+                if !mime_append(output, &used, slice(dot)) { return -1 as isize }
+            }
             let one: [u8; 1] = [c]
             if !mime_append(output, &used, slice(one)) { return -1 as isize }
-            lineStart = c == 13 as u8
-            previousCR = c == 13 as u8
+            lineStart = false
         }
         i = i + 1 as usize
     }

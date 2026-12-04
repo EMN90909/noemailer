@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Brand NoeMailer as a product of NoeLabs by Noethric.
+- Add optional Python AI, MCP stdio and explicit SMTP/IMAP reference runtime with local mocked tests.
+- Harden native mailbox, MIME and SMTP validation; add quoted-printable, newline, retry and JSON quote helpers.
+- Native SDK and live integration qualification remain outstanding.
+
 ## 0.3.0
 
 - Reshaped `src/` to match the requested Nodemailer module tree using `.noqeri` source files.

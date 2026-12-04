@@ -1,0 +1,22 @@
+import "../../src/ai/index.noqeri"
+import "../../src/qp/index.noqeri"
+import "../../src/mime-node/le-windows.noqeri"
+import "../../src/mailer/index.noqeri"
+
+function main(): int {
+    if !noemailer_ai_task_valid("compose") || noemailer_ai_task_valid("send") { return 1 }
+    if !noemailer_ai_provider_valid("knurl") || noemailer_ai_provider_valid("unknown") { return 2 }
+    let input: [u8; 2] = [34 as u8, 10 as u8]
+    let output: [u8; 32]
+    if noemailer_ai_json_quote(slice(input), slice(output)) != 10 as isize { return 3 }
+    if output[0 as usize] != 34 as u8 || output[1 as usize] != 92 as u8 || output[9 as usize] != 34 as u8 { return 4 }
+    let qp: [u8; 2] = [61 as u8, 32 as u8]
+    if noemailer_qp_encode(slice(qp), slice(output)) != 6 as isize { return 5 }
+    if output[0 as usize] != 61 as u8 || output[1 as usize] != 51 as u8 || output[2 as usize] != 68 as u8 { return 6 }
+    let cr: [u8; 3] = [65 as u8, 13 as u8, 66 as u8]
+    if noemailer_normalize_crlf(slice(cr), slice(output)) != 4 as isize { return 7 }
+    let bad: [u8; 7] = [33 as u8, 64 as u8, 97 as u8, 46 as u8, 99 as u8, 111 as u8, 109 as u8]
+    if noemailer_email_valid(slice(bad)) { return 8 }
+    return 0
+}
+print(main())

@@ -5,9 +5,10 @@ module noemailer.nodemailer
 import "./mailer/index.noqeri"
 import "./mime-funcs/index.noqeri"
 import "./base64/index.noqeri"
+import "./ai/index.noqeri"
 
 function main(): int {
-    print("Noemailer mail engine core")
+    print("NoeMailer — NoeLabs by Noethric")
     print("Noqeri-native validation, Base64 and MIME serialization")
     print("SMTP transport source: src/smtp-transport/index.noqeri")
     return 0

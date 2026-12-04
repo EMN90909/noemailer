@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // MIME newline handling.
-// This module boundary is reserved for the Noqeri implementation.
 module noemailer.mime_node.last_newline
 
 export function noemailer_mime_node_last_newline_module_version(): int { return 1 }
+
+export function noemailer_has_final_crlf(input: []u8): bool {
+    if len(input) < 2 as usize { return false }
+    return input[len(input) - 2 as usize] == 13 as u8 && input[len(input) - 1 as usize] == 10 as u8
+}

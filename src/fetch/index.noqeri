@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // HTTP fetch client boundary.
-// This module boundary is reserved for the Noqeri implementation.
 module noemailer.fetch
 
 export function noemailer_fetch_module_version(): int { return 1 }
+
+export function noemailer_http_success(status: int): bool { return status >= 200 && status < 300 }
+export function noemailer_http_retryable(status: int): bool { return status == 408 || status == 429 || status == 502 || status == 503 || status == 504 }

@@ -1,6 +1,51 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Quoted-printable transfer encoding.
-// This module boundary is reserved for the Noqeri implementation.
 module noemailer.qp
 
 export function noemailer_qp_module_version(): int { return 1 }
+
+// Encodes arbitrary octets as a quoted-printable body; hard line breaks
+// are normalized to CRLF and all spaces/tabs are escaped.
+function qp_hex(n: u8): u8 {
+    if n < 10 as u8 { return n + 48 as u8 }
+    return n - 10 as u8 + 65 as u8
+}
+export function noemailer_qp_encode(input: []u8, output: []u8): isize {
+    let i: usize = 0 as usize
+    let used: usize = 0 as usize
+    let column: usize = 0 as usize
+    while i < len(input) {
+        let c: u8 = input[i]
+        if c == 13 as u8 || c == 10 as u8 {
+            if len(output) - used < 2 as usize { return -1 as isize }
+            output[used] = 13 as u8
+            output[used + 1 as usize] = 10 as u8
+            used = used + 2 as usize
+            column = 0 as usize
+            if c == 13 as u8 && i + 1 as usize < len(input) && input[i + 1 as usize] == 10 as u8 { i = i + 1 as usize }
+        } else {
+            let literal: bool = c >= 33 as u8 && c <= 126 as u8 && c != 61 as u8
+            let width: usize = 3 as usize
+            if literal { width = 1 as usize }
+            if column + width > 75 as usize {
+                if len(output) - used < 3 as usize { return -1 as isize }
+                output[used] = 61 as u8
+                output[used + 1 as usize] = 13 as u8
+                output[used + 2 as usize] = 10 as u8
+                used = used + 3 as usize
+                column = 0 as usize
+            }
+            if len(output) - used < width { return -1 as isize }
+            if literal { output[used] = c }
+            else {
+                output[used] = 61 as u8
+                output[used + 1 as usize] = qp_hex(c / 16 as u8)
+                output[used + 2 as usize] = qp_hex(c % 16 as u8)
+            }
+            used = used + width
+            column = column + width
+        }
+        i = i + 1 as usize
+    }
+    return used as isize
+}

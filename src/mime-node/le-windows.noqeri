@@ -1,6 +1,26 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Windows line-ending normalization.
-// This module boundary is reserved for the Noqeri implementation.
 module noemailer.mime_node.le_windows
 
 export function noemailer_mime_node_le_windows_module_version(): int { return 1 }
+
+export function noemailer_normalize_crlf(input: []u8, output: []u8): isize {
+    let i: usize = 0 as usize
+    let used: usize = 0 as usize
+    while i < len(input) {
+        let c: u8 = input[i]
+        if c == 13 as u8 || c == 10 as u8 {
+            if len(output) - used < 2 as usize { return -1 as isize }
+            output[used] = 13 as u8
+            output[used + 1 as usize] = 10 as u8
+            used = used + 2 as usize
+            if c == 13 as u8 && i + 1 as usize < len(input) && input[i + 1 as usize] == 10 as u8 { i = i + 1 as usize }
+        } else {
+            if used >= len(output) { return -1 as isize }
+            output[used] = c
+            used = used + 1 as usize
+        }
+        i = i + 1 as usize
+    }
+    return used as isize
+}

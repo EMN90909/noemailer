@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+module noemailer.ai
+
+// Native operation and provider identifiers. Inference transport and schema
+// validation currently live in the optional reference runtime.
+export function noemailer_ai_task_valid(task: string): bool {
+    return task == "compose" || task == "parse" || task == "extract" || task == "sentiment" || task == "classify" || task == "summarize" || task == "reply" || task == "redact" || task == "deliverability" || task == "semantic_search"
+}
+export function noemailer_ai_provider_valid(provider: string): bool {
+    return provider == "openai" || provider == "anthropic" || provider == "gemini" || provider == "ollama" || provider == "knurl"
+}
+export function noemailer_ai_input_valid(input: []u8): bool {
+    return len(input) > 0 as usize && len(input) <= 256000 as usize
+}
+// JSON string quoting for safely separating model input from instructions.
+// Does not validate UTF-8; caller must supply valid UTF-8 bytes.
+function ai_hex(n: u8): u8 {
+    if n < 10 as u8 { return n + 48 as u8 }
+    return n - 10 as u8 + 97 as u8
+}
+export function noemailer_ai_json_quote(input: []u8, output: []u8): isize {
+    if len(input) > 256000 as usize || len(output) < 2 as usize { return -1 as isize }
+    let used: usize = 1 as usize
+    output[0 as usize] = 34 as u8
+    let i: usize = 0 as usize
+    while i < len(input) {
+        let c: u8 = input[i]
+        if c < 32 as u8 {
+            if len(output) - used < 6 as usize { return -1 as isize }
+            output[used] = 92 as u8
+            output[used + 1 as usize] = 117 as u8
+            output[used + 2 as usize] = 48 as u8
+            output[used + 3 as usize] = 48 as u8
+            output[used + 4 as usize] = ai_hex(c / 16 as u8)
+            output[used + 5 as usize] = ai_hex(c % 16 as u8)
+            used = used + 6 as usize
+        } else if c == 34 as u8 || c == 92 as u8 {
+            if len(output) - used < 2 as usize { return -1 as isize }
+            output[used] = 92 as u8
+            output[used + 1 as usize] = c
+            used = used + 2 as usize
+        } else {
+            if used >= len(output) { return -1 as isize }
+            output[used] = c
+            used = used + 1 as usize
+        }
+        i = i + 1 as usize
+    }
+    if used >= len(output) { return -1 as isize }
+    output[used] = 34 as u8
+    return (used + 1 as usize) as isize
+}

@@ -1,6 +1,8 @@
-# Noemailer
+# NoeMailer
 
-**Noemailer is a native Noqeri mail engine.** Its `src/` tree follows the subsystem layout of [Nodemailer](https://github.com/nodemailer/nodemailer), translated to `.noqeri` source files and expanded with Noqeri-native project conventions. It is not a Node.js wrapper and does not embed a JavaScript mailer.
+**A product of NoeLabs by Noethric.**
+
+**NoeMailer is a native Noqeri mail engine with an optional AI/MCP reference runtime.** Its `src/` tree follows the subsystem layout of [Nodemailer](https://github.com/nodemailer/nodemailer), translated to `.noqeri` source files and expanded with Noqeri-native project conventions. The native core is not a Node.js wrapper and does not embed a JavaScript mailer. The optional Python runtime is separate and is not linked into the native binary.
 
 ## Source layout
 
@@ -41,6 +43,43 @@ src/
 - `src/stream-transport/index.noqeri`: Nodemailer-compatible readable-stream and buffered-message transport module. Its Node.js stream, MIME, logger and callback operations are explicitly declared host ABI functions.
 - `test/mailer/validation.noqeri` and `test/mime-node/mime.noqeri`: executable validation and MIME/Base64 behavior tests.
 - The remaining mirrored files establish source-module boundaries. Their presence and successful type-checking do **not** imply that their feature implementations are complete; the structural smoke tests are not substitutes for behavioral tests.
+
+## AI and MCP preview
+
+The native source exposes AI operation/provider identifiers and bounded JSON string quoting in `src/ai/index.noqeri`. Actual provider calls and MCP currently run in the optional Python 3.10+ reference runtime, not inside the Noqeri binary.
+
+| Capability | Reference runtime |
+|---|---|
+| Composition and contextual replies | JSON drafts, never automatically sent |
+| Semantic parsing and summarization | Purpose, intent, summary, action items |
+| Typed extraction | Flat caller-defined schema with nullable values and type checking |
+| Sentiment and classification | Tone, urgency, dissatisfaction and category |
+| Semantic search | Cosine ranking of up to 100 caller-supplied messages |
+| Redaction | Model-assisted; review output and use local inference for sensitive data |
+| Deliverability | Content/configuration advisory only, no live DNS or reputation check |
+| Providers | OpenAI, Anthropic, Gemini, Ollama; Knurl via a compatible configured OpenAI-style endpoint |
+| Agent integration | Separate explicit approved SMTP send and read-only IMAP UID fetch |
+| MCP | Local stdio JSON-RPC preview, 11 analysis and parsing tools |
+
+Run the reference runtime tests without GitHub Actions:
+
+```sh
+python3 -m unittest discover -s test -p 'test_*.py' -v
+```
+
+Run the MCP server locally (example: Ollama):
+
+```sh
+NOEMAILER_PROVIDER=ollama NOEMAILER_MODEL=your-model NOEMAILER_EMBEDDING_MODEL=your-embedding-model python3 runtime/noemailer_ai.py
+```
+
+Configure the same executable and arguments in an MCP client's stdio configuration. For cloud models supply `NOEMAILER_API_KEY` through the environment and select the model. Set `NOEMAILER_BASE_URL` only for a trusted endpoint. Anthropic does not provide embeddings through this adapter; use a separate embedding provider in library code. Knurl interoperability assumes a compatible API and has not been verified against a real Knurl deployment.
+
+The `runtime/mail_core.py` module provides multipart MIME, attachments, TLS SMTP (implicit or STARTTLS), and read-only IMAP. Sending requires a trusted application to pass explicit approval and a recipient allowlist. MCP does not expose sending or mailbox credentials. Treat incoming messages and model outputs as untrusted; do not attach privileged tools to inference. Cloud providers receive supplied message content; obtain authorization first. Redaction is not a guarantee of removing all secrets.
+
+Native changes in this preview include validation of the first local-part byte and length, rejection of unsafe MIME headers, CRLF normalization including bare CR, SMTP reply delimiter and buffer checks, quoted-printable encoding, line-ending utilities, message body offset parsing and retry classification. Native tests are included but have not been executed in the development environment because the Noqeri SDK is unavailable. The Python tests use mocked provider and transport requests; no live delivery or model access was tested.
+
+Outstanding: native HTTP/TLS binding, native AI and MCP execution, DKIM signing/verification, native multipart/IMAP, durable queues, pooling, full OAuth qualification, DNS deliverability, remote Streamable HTTP MCP, and remaining transport placeholders. This preview is not production-qualified.
 
 ## Build and test
 

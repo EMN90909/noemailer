@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Canonical message parser for DKIM.
-// This module boundary is reserved for the Noqeri implementation.
 module noemailer.dkim.message_parser
 
 export function noemailer_dkim_message_parser_module_version(): int { return 1 }
+
+// Offset of the body after the first RFC message header separator.
+export function noemailer_message_body_offset(input: []u8): isize {
+    let i: usize = 0 as usize
+    while i < len(input) {
+        if len(input) - i >= 4 as usize && input[i] == 13 as u8 && input[i + 1 as usize] == 10 as u8 && input[i + 2 as usize] == 13 as u8 && input[i + 3 as usize] == 10 as u8 { return (i + 4 as usize) as isize }
+        if len(input) - i >= 2 as usize && input[i] == 10 as u8 && input[i + 1 as usize] == 10 as u8 { return (i + 2 as usize) as isize }
+        i = i + 1 as usize
+    }
+    return -1 as isize
+}

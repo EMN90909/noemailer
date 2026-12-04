@@ -37,12 +37,13 @@ export function noemailer_email_valid(value: []u8): bool {
     }
     if at <= 0 as isize || at >= (len(value) - 1 as usize) as isize { return false }
     let localEnd: usize = at as usize
+    if localEnd > 64 as usize { return false }
     if value[0 as usize] == 46 as u8 || value[localEnd - 1 as usize] == 46 as u8 { return false }
     if value[localEnd + 1 as usize] == 46 as u8 || value[len(value) - 1 as usize] == 46 as u8 { return false }
-    let localIndex: usize = 1 as usize
+    let localIndex: usize = 0 as usize
     while localIndex < localEnd {
         let c: u8 = value[localIndex]
-        if c == 46 as u8 && value[localIndex - 1 as usize] == 46 as u8 { return false }
+        if localIndex > 0 as usize && c == 46 as u8 && value[localIndex - 1 as usize] == 46 as u8 { return false }
         let allowed: bool = noemailer_ascii_alpha(c) || noemailer_ascii_digit(c) || c == 46 as u8 || c == 95 as u8 || c == 37 as u8 || c == 43 as u8 || c == 45 as u8
         if !allowed { return false }
         localIndex = localIndex + 1 as usize
