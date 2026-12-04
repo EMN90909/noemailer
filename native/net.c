@@ -29,4 +29,4 @@ static ptrdiff_t io(Session*s,unsigned char *data,size_t n,int writing){if(!s||!
 ptrdiff_t noemailerNetRead(uintptr_t h,unsigned char *data,size_t n){return io((Session*)h,data,n,0);}
 ptrdiff_t noemailerNetWrite(uintptr_t h,unsigned char *data,size_t n){return io((Session*)h,data,n,1);}
 int noemailerNetVerified(uintptr_t h){Session*s=(Session*)h;return s&&s->ssl&&SSL_is_init_finished(s->ssl)&&SSL_get_verify_result(s->ssl)==X509_V_OK;}
-void noemailerNetClose(uintptr_t h){destroy((Session*)h);}
+int noemailerNetClose(uintptr_t h){destroy((Session*)h);return 0;}

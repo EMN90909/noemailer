@@ -5,7 +5,7 @@ extern function noemailerNetStartTLS(handle: usize, host: *u8, n: usize): int
 extern function noemailerNetRead(handle: usize, data: *u8, n: usize): isize
 extern function noemailerNetWrite(handle: usize, data: *u8, n: usize): isize
 extern function noemailerNetVerified(handle: usize): int
-extern function noemailerNetClose(handle: usize): void
+extern function noemailerNetClose(handle: usize): int
 
 export function noemailer_tcp_connect(host: string, port: u32, timeout: i64): isize {
     let bytes: [u8; 254]

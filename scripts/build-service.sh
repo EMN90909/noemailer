@@ -1,0 +1,21 @@
+#!/usr/bin/env sh
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p build
+# Explicit native object linkage; no external-symbol fallback.
+case "${1:-noqeri}" in
+  noqeri)
+    "${NOQERI:-noqeri}" emit-c src/service.noqeri build/service.generated.c -O2
+    cc -std=c11 -O2 -DNOQERI_NO_MAIN -c build/service.generated.c -o build/service.generated.o
+    entry=build/service.generated.o
+    mode=
+    ;;
+  standalone)
+    entry=
+    mode=-DNOEMAILER_STANDALONE
+    ;;
+  *) echo "usage: $0 [noqeri|standalone]" >&2; exit 2 ;;
+esac
+static=
+if [ "${NOEMAILER_STATIC:-0}" = 1 ]; then static=-static; fi
+cc -std=c11 -O2 -Wall -Wextra -Werror -pthread $mode $static -DNOEMAILER_LIBRARY native/service.c native/net.c native/queue.c native/dkim.c native/dkim_abi.c $entry $(pkg-config --cflags openssl sqlite3) $(pkg-config --static --libs openssl sqlite3) -o build/noemailer
