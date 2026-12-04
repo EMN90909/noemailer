@@ -74,15 +74,15 @@ class DeliveryQueue:
     def enqueue_in_transaction(self, db, message):
         """Internal: caller owns an active write transaction and its commit."""
         if not isinstance(message, Message) or not isinstance(message.data, bytes):
-        raise TypeError("expected composed Message")
+            raise TypeError("expected composed Message")
         import re
         if (not 0 < len(message.data) <= MAX_MESSAGE or not message.data.isascii()
-            or b"\x00" in message.data or re.search(rb"(?<!\r)\n|\r(?!\n)", message.data)
-            or any(len(line)>998 for line in message.data.split(b"\r\n"))):
-        raise ValueError("invalid wire message")
+                or b"\x00" in message.data or re.search(rb"(?<!\r)\n|\r(?!\n)", message.data)
+                or any(len(line)>998 for line in message.data.split(b"\r\n"))):
+            raise ValueError("invalid wire message")
         sender, targets = mailbox(message.sender), recipients(message.recipients)
         if not targets:
-        raise ValueError("recipient required")
+            raise ValueError("recipient required")
         key, now = uuid.uuid4().hex, time.time()
         self.lock_quota(db)
         n = db.execute("SELECT count(*) FROM jobs").fetchone()[0]
