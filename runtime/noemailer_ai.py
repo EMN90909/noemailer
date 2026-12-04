@@ -3,6 +3,7 @@
 import json, math, os, re, ssl, sys, urllib.request, urllib.parse
 import mail_mcp
 import agent_workflow
+import agent_inbox
 from dataclasses import dataclass
 from email import policy
 from email.parser import BytesParser
@@ -140,7 +141,7 @@ def search(provider, query, documents, limit=10):
 def tool_list():
     tools=[{'name':name,'description':description,'inputSchema':{'type':'object','properties':{'data':{'type':'object'}},'required':['data'],'additionalProperties':False}} for name,description in TASKS.items()]
     tools += [{'name':'parse_mime','description':'Parse bounded RFC email text without executing HTML or attachments','inputSchema':{'type':'object','properties':{'raw':{'type':'string'}},'required':['raw']}}, {'name':'semantic_search','description':'Rank caller-supplied emails by embedding similarity','inputSchema':{'type':'object','properties':{'query':{'type':'string'},'documents':{'type':'array'},'limit':{'type':'integer'}},'required':['query','documents']}}]
-    return tools + mail_mcp.tool_list() + (agent_workflow.tools() if os.getenv('NOEMAILER_AGENT_QUEUE_PATH') else [])
+    return tools + mail_mcp.tool_list() + (agent_workflow.tools() if os.getenv('NOEMAILER_AGENT_QUEUE_PATH') else []) + (agent_inbox.tools() if os.getenv('NOEMAILER_AGENT_INBOX_PATH') else [])
 
 
 class MCP:
@@ -167,6 +168,7 @@ class MCP:
                 elif name=='semantic_search': value=search(self.provider,args['query'],args['documents'],args.get('limit',10))
                 elif name in {t['name'] for t in mail_mcp.tool_list()}: value=mail_mcp.call(name,bounded(args))
                 elif name in {t['name'] for t in agent_workflow.tools()} and os.getenv('NOEMAILER_AGENT_QUEUE_PATH'): value=agent_workflow.call(name,bounded(args))
+                elif name in {t['name'] for t in agent_inbox.tools()} and os.getenv('NOEMAILER_AGENT_INBOX_PATH'): value=agent_inbox.call(name,bounded(args))
                 else: return error(-32602,'Unknown tool')
                 result={'content':[{'type':'text','text':json.dumps(value,ensure_ascii=False)}], 'structuredContent':value if isinstance(value,dict) else {'items':value}}
             except agent_workflow.AgentError as e:

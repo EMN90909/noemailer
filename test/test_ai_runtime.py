@@ -27,7 +27,7 @@ class Tests(unittest.TestCase):
         self.assertIn('error',req('tools/list'))
         self.assertIn('result',req('initialize'))
         self.assertIsNone(m.dispatch({'jsonrpc':'2.0','method':'notifications/initialized'}))
-        with patch.dict('os.environ',{'NOEMAILER_AGENT_QUEUE_PATH':''}):
+        with patch.dict('os.environ',{'NOEMAILER_AGENT_QUEUE_PATH':'','NOEMAILER_AGENT_INBOX_PATH':''}):
             self.assertEqual(len(req('tools/list')['result']['tools']),15)
         self.assertIn('Draft',req('tools/call',{'name':'compose','arguments':{'data':{}}})['result']['content'][0]['text'])
         self.assertIn('error',req('tools/call',{'name':'send'}))

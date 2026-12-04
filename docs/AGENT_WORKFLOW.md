@@ -47,3 +47,7 @@ Run regression tests:
 
     python3 -m unittest discover -s test -p 'test_agent_workflow.py' -v
     python3 -m unittest discover -s test -p 'test_*.py' -v
+
+## Optional read-only inbox
+
+Configure NOEMAILER_AGENT_INBOX_PATH to a dedicated reference inbound SQLite database and NOEMAILER_AGENT_INBOX_RECIPIENTS to exact comma-separated mailbox addresses. The existing reference inbound CLI creates this database. Two additional MCP tools appear when the path is configured: agent_inbox_list and agent_inbox_read. Both deny access without an explicit recipient allowlist. Mixed-recipient rows outside that allowlist are excluded. Reads return bounded plain text only, not HTML, attachments, credentials or arbitrary file contents. All content and envelope senders are untrusted and unverified. These tools never initiate model calls or mail submission. Native inbox storage is not supported. Configure a separate server instance and token per trust boundary.
