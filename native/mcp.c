@@ -239,7 +239,7 @@ static char *rpc_result(const char*id,const char*value){
 }
 /* HTTP transport is stateless; stdio requires initialize + initialized. */
 static char *dispatch(sqlite3*d,const char*j,int*ready,int http){
- if(!object(d,j))return rpc_error(NULL,-32600,"Invalid request");
+ if(strstr(j,"\\u0000")||!object(d,j))return rpc_error(NULL,-32600,"Invalid request");
  const char*v[]={j};char*id=query(d,"SELECT CASE WHEN json_type(?1,'$.id') IN ('text','integer') THEN json_quote(json_extract(?1,'$.id')) END",1,v);
  char*has=query(d,"SELECT json_type(?1,'$.id')",1,v);
  char*method=field(d,j,"$.method","text"),*version=field(d,j,"$.jsonrpc","text"),
@@ -256,7 +256,8 @@ static char *dispatch(sqlite3*d,const char*j,int*ready,int http){
  else if(eq(method,"tools/call")){
   if(!params||!object(d,params)){out=rpc_error(id,-32602,"Invalid params");goto done;}
   char*name=field(d,params,"$.name","text"),*args=field(d,params,"$.arguments","object");
-  if(!name){out=rpc_error(id,-32602,"Invalid params");}
+  const char*pv[]={params};char*argtype=query(d,"SELECT json_type(?1,'$.arguments')",1,pv);
+  if(!name||(argtype&&!args)){out=rpc_error(id,-32602,"Invalid params");}
   else{
    const char*err=NULL;char*r=call(d,name,args?args:"{}",&err);
    if(r){const char*x[]={r};char*wrapped=query(d,"SELECT json_object('content',json_array(json_object('type','text','text',?1)),'structuredContent',json(?1))",1,x);
@@ -266,7 +267,7 @@ static char *dispatch(sqlite3*d,const char*j,int*ready,int http){
     if(wrapped){out=rpc_result(id,wrapped);sqlite3_free(wrapped);}
    }
   }
-  sqlite3_free(name);sqlite3_free(args);
+  sqlite3_free(name);sqlite3_free(args);sqlite3_free(argtype);
  }else out=rpc_error(id,-32601,"Method not found");
  if(!out)out=rpc_error(id,-32603,"Internal error");
 done:
@@ -290,6 +291,14 @@ static void response(int fd,int code,const char*reason,const char*body){
  char hdr[512];size_t n=body?strlen(body):0;
  int k=snprintf(hdr,sizeof hdr,"HTTP/1.1 %d %s\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Type: application/json\r\nContent-Length: %zu\r\n%s\r\n",code,reason,n,code==405?"Allow: POST\r\n":"");
  if(k>0&&(size_t)k<sizeof hdr&&write_all(fd,hdr,(size_t)k)&&n)write_all(fd,body,n);
+}
+static int host_ok(const char*host){
+ if(!host)return 0;
+ if(eq(host,getenv("NOEMAILER_MCP_HOST"))||eq(host,"localhost")||eq(host,"127.0.0.1"))return 1;
+ if(strncmp(host,"localhost:",10)&&strncmp(host,"127.0.0.1:",10))return 0;
+ const char*p=host+10;if(!*p)return 0;unsigned port=0;
+ for(;*p;p++){if(*p<'0'||*p>'9'||port>6553)return 0;port=port*10+(unsigned)(*p-'0');}
+ return port>0&&port<=65535;
 }
 static void http_one(sqlite3*d,int fd,const char*secret){
  struct timeval tv={2,0};
@@ -320,9 +329,7 @@ static void http_one(sqlite3*d,int fd,const char*secret){
   if(slot){if(*slot){response(fd,400,"Bad Request",NULL);return;}*slot=value;}
   p=end+2;
  }
- const char*allowed_host=getenv("NOEMAILER_MCP_HOST");
- if(!host||(!eq(host,allowed_host)&&!eq(host,"localhost")&&!eq(host,"127.0.0.1")&&
-    strncmp(host,"localhost:",10)&&strncmp(host,"127.0.0.1:",10))){response(fd,403,"Forbidden",NULL);return;}
+ if(!host_ok(host)){response(fd,403,"Forbidden",NULL);return;}
  if(origin&&!eq(origin,getenv("NOEMAILER_MCP_ORIGIN"))){response(fd,403,"Forbidden",NULL);return;}
  if(!auth||strncmp(auth,"Bearer ",7)||strlen(auth+7)!=strlen(secret)||CRYPTO_memcmp(auth+7,secret,strlen(secret))){
   response(fd,401,"Unauthorized",NULL);return;
@@ -381,11 +388,20 @@ static int operate(sqlite3*d,int argc,char**argv){
 int noemailerMcpRun(int argc,char**argv,volatile sig_atomic_t*stop){
  const char*backend=getenv("NOEMAILER_QUEUE_BACKEND");
  if(argc<3||(backend&&strcmp(backend,"sqlite"))){fprintf(stderr,"native MCP requires SQLite\n");return 2;}
+ if(!*argv[2]||eq(argv[2],":memory:"))return 2;
+ /* Refuse reference schemas before initializing native tables. */
+ if(access(argv[2],F_OK)==0){
+  sqlite3*check=NULL;
+  if(sqlite3_open_v2(argv[2],&check,SQLITE_OPEN_READONLY,NULL)!=SQLITE_OK){sqlite3_close(check);return 1;}
+  char*foreign=query(check,"SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN('messages','jobs','agent_drafts')",0,NULL);
+  int compatible=eq(foreign,"0");sqlite3_free(foreign);sqlite3_close(check);
+  if(!compatible){fprintf(stderr,"incompatible native queue database\n");return 2;}
+ }
  intptr_t h=noemailerQueueOpen((const unsigned char*)argv[2],strlen(argv[2]));if(h<0)return 1;
  sqlite3*d=(sqlite3*)h;
  int rc=1;
  if(sql(d,schema)){
-  if(argc==3&&eq(argv[1],"mcp-stdio"))rc=stdio_run(d);
+  if(argc==3&&eq(argv[1],"mcp-stdio")){signal(SIGTERM,SIG_DFL);signal(SIGINT,SIG_DFL);rc=stdio_run(d);}
   else if(argc==4&&eq(argv[1],"mcp-http"))rc=http_run(d,argv[3],stop);
   else if(eq(argv[1],"mcp-operator"))rc=operate(d,argc,argv);
   else rc=2;

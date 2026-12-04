@@ -81,7 +81,7 @@ Install the reference runtime from this checkout with `python3 -m pip install .`
 
 The optional MCP agent workflow adds durable drafts, operator-only approval, atomic idempotent submission and per-recipient queue status. It is disabled by default and uses a dedicated reference SQLite queue. See [AI-native agent workflow](docs/AGENT_WORKFLOW.md). A separate opt-in scoped inbound inbox adds read-only metadata and plain-text access. Native single-binary MCP and SQLite agent workflow source is now included; compiler, transport and interoperability qualification remain pending.
 
-The native source exposes AI operation/provider identifiers and bounded JSON string quoting in `src/ai/index.noqeri`. Actual provider calls and MCP currently run in the optional Python 3.10+ reference runtime, not inside the Noqeri binary.
+The native source exposes AI operation/provider identifiers and bounded JSON string quoting in `src/ai/index.noqeri`. Actual model-provider calls run in the optional Python 3.10+ reference runtime. The native binary now includes its own SQLite agent MCP transport preview, with five tools and no model-provider inference.
 
 | Capability | Reference runtime |
 |---|---|
@@ -114,7 +114,7 @@ The `runtime/mail_core.py` module provides multipart MIME, attachments, TLS SMTP
 
 Native changes in this preview include validation of the first local-part byte and length, rejection of unsafe MIME headers, CRLF normalization including bare CR, SMTP reply delimiter and buffer checks, quoted-printable encoding, line-ending utilities, message body offset parsing and retry classification. Native tests are included but have not been executed in the development environment because the Noqeri SDK is unavailable. The Python tests use mocked provider and transport requests; no live delivery or model access was tested.
 
-Outstanding: native HTTP/TLS binding, native AI and MCP execution, native DKIM signing/verification, native multipart/IMAP, native durable queues, native pooling, full OAuth qualification, DNS deliverability, native Streamable HTTP MCP qualification, and remaining transport placeholders. This preview is not production-qualified.
+Outstanding: native model-provider inference, native MCP HTTP/TLS and protocol/client qualification, native multipart/IMAP, native pooling, full OAuth qualification, DNS deliverability, full native database and authentication provider qualification, and remaining transport placeholders. This preview is not production-qualified.
 
 ## Build and test
 
