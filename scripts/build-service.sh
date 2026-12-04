@@ -18,4 +18,4 @@ case "${1:-noqeri}" in
 esac
 static=
 if [ "${NOEMAILER_STATIC:-0}" = 1 ]; then static=-static; fi
-cc -std=c11 -O2 -Wall -Wextra -Werror -pthread $mode $static -DNOEMAILER_LIBRARY native/service.c native/net.c native/queue.c native/dkim.c native/dkim_abi.c $entry $(pkg-config --cflags openssl sqlite3) $(pkg-config --static --libs openssl sqlite3) -o build/noemailer
+cc -std=c11 -O2 -Wall -Wextra -Werror -pthread $mode $static -DNOEMAILER_LIBRARY native/service.c native/pg_queue.c native/net.c native/queue.c native/dkim.c native/dkim_abi.c $entry $(pkg-config --cflags openssl sqlite3 libpq) $(pkg-config --static --libs openssl sqlite3 libpq) -o build/noemailer
