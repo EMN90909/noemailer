@@ -58,7 +58,7 @@ done
 if [ "$mode" = loom ]; then
   # Loom accepts existing object paths, not -l flags. A small compiler-driver
   # adapter appends provider dependencies after those objects.
-  export NOEMAILER_LINK_CC="$CC" NOEMAILER_LINK_PACKAGES="$packages" NOEMAILER_LINK_AUTH="$authlibs"
+  export NOEMAILER_LINK_CC="$CC" NOEMAILER_LINK_PACKAGES="$packages" NOEMAILER_LINK_AUTH="$authlibs" NOEMAILER_LINK_TARGET="$target"
   NOQERI_LINKER="$(pwd)/scripts/loom-link-driver.sh" "$NOQERI" link "$tmp/noemailer" "$@" --static
   # Linux ELF proof: neither an interpreter nor a shared-library dependency.
   command -v readelf >/dev/null 2>&1 || { echo "readelf required to qualify Loom output" >&2; exit 1; }

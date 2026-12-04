@@ -54,10 +54,10 @@ With Noqeri 0.1.5.5-compatible SDK, a GCC-compatible toolchain, pkg-config and s
 
 ```sh
 ./scripts/build-service.sh loom
-./scripts/qualify-native.sh loom sqlite
+./scripts/qualify-loom.sh
 ```
 
-Loom links the Noqeri-generated service entry and native providers into one ELF executable, with GCC cross-object LTO and section garbage collection. The default Loom profile includes SQLite, TLS, DKIM signing and inbound/outbound SMTP; optional PostgreSQL and experimental NoeSQL require `NOEMAILER_PROFILE=full` plus their static archives. Unsupported backends fail explicitly in the SQLite-only profile. Set `NOEMAILER_NATIVE_CPU=1` for a host-specific build (not portable to older CPUs). Runtime data, credentials, certificates and trust roots remain external. Noqeri Leash checks pure MIME source with `--safe`; C providers are outside its proof boundary. The static build rejects ELF shared-library dependencies rather than silently falling back. Static linking may increase executable file size relative to dynamic linking; it removes separate shared-library deployment requirements, not necessarily RSS.
+Loom links the Noqeri-generated service entry and native providers into one ELF executable, with GCC cross-object LTO and section garbage collection. The default Loom profile includes SQLite, TLS, DKIM signing and inbound/outbound SMTP; optional PostgreSQL and experimental NoeSQL require `NOEMAILER_PROFILE=full` plus their static archives. Unsupported backends fail explicitly in the SQLite-only profile. Set `NOEMAILER_NATIVE_CPU=1` for a host-specific build (not portable to older CPUs). Runtime data, credentials, certificates and trust roots remain external. No ELF interpreter or DT_NEEDED is not proof that glibc NSS or OpenSSL provider modules never dynamically load; qualify DNS and TLS on the deployment target. A fully static build is not automatically smaller than a dynamically linked file. Noqeri Leash checks pure MIME source with `--safe`; C providers are outside its proof boundary. The static build rejects ELF shared-library dependencies rather than silently falling back. Static linking may increase executable file size relative to dynamic linking; it removes separate shared-library deployment requirements, not necessarily RSS.
 
 This path is committed for qualification; it is not yet a measured Loom performance result. The explicit `noqeri` and `standalone` builds remain available for compatibility/diagnostics.
 

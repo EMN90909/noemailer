@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+import "../../src/mime-funcs/index.noqeri"
+
+function bounded_mime_test(): int {
+    let from: [u8; 5] = [97 as u8,64 as u8,98 as u8,46 as u8,99 as u8]
+    let to: [u8; 5] = [100 as u8,64 as u8,101 as u8,46 as u8,102 as u8]
+    let subject: [u8; 1] = [83 as u8]
+    let body: [u8; 3] = [46 as u8,120 as u8,10 as u8]
+    let output: [u8; 512]
+    let count: isize = noemailer_mime_build(slice(from),slice(to),slice(subject),slice(body),slice(output))
+    if count < 5 as isize || count > 512 as isize { return 1 }
+    let end: usize = count as usize
+    if output[end - 5 as usize] != 46 as u8 || output[end - 4 as usize] != 46 as u8 || output[end - 3 as usize] != 120 as u8 || output[end - 2 as usize] != 13 as u8 || output[end - 1 as usize] != 10 as u8 { return 2 }
+    let short: [u8; 8]
+    if noemailer_mime_build(slice(from),slice(to),slice(subject),slice(body),slice(short)) != -1 as isize { return 3 }
+    print("bounded MIME PASS")
+    return 0
+}
+print(bounded_mime_test())
