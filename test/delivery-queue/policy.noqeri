@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+import "../../src/delivery-queue/policy.noqeri"
+function main(): int {
+    if noemailer_queue_disposition(250,false,1,8) != 3 { return 1 }
+    if noemailer_queue_disposition(451,false,1,8) != 1 { return 2 }
+    if noemailer_queue_disposition(451,true,1,8) != 2 { return 3 }
+    if noemailer_queue_disposition(451,false,8,8) != 0 { return 4 }
+    if noemailer_queue_delay_seconds(3) != 60 { return 5 }
+    return 0
+}
+print(main())

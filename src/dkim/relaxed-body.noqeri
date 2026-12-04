@@ -1,6 +1,53 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Relaxed body canonicalization.
-// This module boundary is reserved for the Noqeri implementation.
 module noemailer.dkim.relaxed_body
 
-export function noemailer_dkim_relaxed_body_module_version(): int { return 1 }
+export function noemailer_dkim_relaxed_body_module_version(): int { return 2 }
+
+// RFC 6376 relaxed body: reduce WSP runs, discard end-of-line WSP,
+// remove trailing empty lines, and terminate a nonempty body with CRLF.
+// Accepts CRLF or LF input, rejects bare CR. Empty canonical body is zero bytes.
+export function noemailer_dkim_relaxed_body(input: []u8, output: []u8): isize {
+    let i: usize = 0 as usize
+    let used: usize = 0 as usize
+    let last: usize = 0 as usize
+    let pending: bool = false
+    let nonempty: bool = false
+    while i < len(input) {
+        let c: u8 = input[i]
+        if c == 13 as u8 || c == 10 as u8 {
+            if c == 13 as u8 {
+                if i + 1 as usize >= len(input) || input[i + 1 as usize] != 10 as u8 { return -2 as isize }
+                i = i + 1 as usize
+            }
+            if len(output) - used < 2 as usize { return -1 as isize }
+            output[used] = 13 as u8
+            output[used + 1 as usize] = 10 as u8
+            used = used + 2 as usize
+            if nonempty { last = used }
+            pending = false
+            nonempty = false
+        } else {
+            if c == 32 as u8 || c == 9 as u8 { pending = true }
+            else {
+                if pending {
+                    if used >= len(output) { return -1 as isize }
+                    output[used] = 32 as u8
+                    used = used + 1 as usize
+                }
+                if used >= len(output) { return -1 as isize }
+                output[used] = c
+                used = used + 1 as usize
+                nonempty = true
+                pending = false
+            }
+        }
+        i = i + 1 as usize
+    }
+    if nonempty {
+        if len(output) - used < 2 as usize { return -1 as isize }
+        output[used] = 13 as u8
+        output[used + 1 as usize] = 10 as u8
+        last = used + 2 as usize
+    }
+    return last as isize
+}

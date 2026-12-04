@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """Optional NoeMailer AI/MCP reference runtime; no external dependencies."""
 import json, math, os, re, ssl, sys, urllib.request, urllib.parse
+import mail_mcp
 from dataclasses import dataclass
 from email import policy
 from email.parser import BytesParser
@@ -138,7 +139,7 @@ def search(provider, query, documents, limit=10):
 def tool_list():
     tools=[{'name':name,'description':description,'inputSchema':{'type':'object','properties':{'data':{'type':'object'}},'required':['data'],'additionalProperties':False}} for name,description in TASKS.items()]
     tools += [{'name':'parse_mime','description':'Parse bounded RFC email text without executing HTML or attachments','inputSchema':{'type':'object','properties':{'raw':{'type':'string'}},'required':['raw']}}, {'name':'semantic_search','description':'Rank caller-supplied emails by embedding similarity','inputSchema':{'type':'object','properties':{'query':{'type':'string'},'documents':{'type':'array'},'limit':{'type':'integer'}},'required':['query','documents']}}]
-    return tools
+    return tools + mail_mcp.tool_list()
 
 
 class MCP:
@@ -163,6 +164,7 @@ class MCP:
                 if name in TASKS: value=analyze(self.provider,name,args['data'])
                 elif name=='parse_mime': value=parse_mime(args['raw'].encode())
                 elif name=='semantic_search': value=search(self.provider,args['query'],args['documents'],args.get('limit',10))
+                elif name in {t['name'] for t in mail_mcp.tool_list()}: value=mail_mcp.call(name,bounded(args))
                 else: return error(-32602,'Unknown tool')
                 result={'content':[{'type':'text','text':json.dumps(value,ensure_ascii=False)}]}
             except Exception: result={'isError':True,'content':[{'type':'text','text':'Tool failed; check input and provider configuration.'}]}

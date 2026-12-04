@@ -198,6 +198,14 @@ class SMTPTransport:
             elif c.username:
                 client.login(c.username, c.password)
             return client
+        except (OSError, smtplib.SMTPException) as exc:
+            if client is not None:
+                client.close()
+            if isinstance(exc, ssl.SSLCertVerificationError):
+                raise DeliveryError("certificate verification", 535) from exc
+            if isinstance(exc, smtplib.SMTPResponseException):
+                raise DeliveryError("connect", exc.smtp_code) from exc
+            raise DeliveryError("connect", 451) from exc
         except BaseException:
             if client is not None:
                 client.close()

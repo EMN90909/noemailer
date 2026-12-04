@@ -1,4 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Structural smoke test: DKIM module boundary.
-function main(): int { print("DKIM module boundary: present") return 0 }
+import "../../src/dkim/relaxed-body.noqeri"
+
+function main(): int {
+    let raw: [u8; 11] = [65 as u8,32 as u8,9 as u8,66 as u8,32 as u8,13 as u8,10 as u8,32 as u8,9 as u8,13 as u8,10 as u8]
+    let out: [u8; 32]
+    let n: isize = noemailer_dkim_relaxed_body(slice(raw),slice(out))
+    if n != 5 as isize { return 1 }
+    if out[0] != 65 as u8 || out[1] != 32 as u8 || out[2] != 66 as u8 || out[3] != 13 as u8 || out[4] != 10 as u8 { return 2 }
+    let blank: [u8; 2] = [13 as u8,10 as u8]
+    if noemailer_dkim_relaxed_body(slice(blank),slice(out)) != 0 as isize { return 3 }
+    return 0
+}
 print(main())

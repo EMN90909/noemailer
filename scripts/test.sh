@@ -17,4 +17,7 @@ noqeri run test/stream-transport/stream-transport.noqeri
 
 noqeri run test/ai/ai.noqeri
 
+noqeri run test/dkim/dkim.noqeri
+noqeri run test/delivery-queue/policy.noqeri
+
 python3 -m unittest discover -s test -p 'test_*.py' -v
