@@ -36,13 +36,20 @@ extern int noemailerPgClaim(uintptr_t,unsigned char*,unsigned char*,unsigned cha
 extern int noemailerPgFinish(uintptr_t,const unsigned char*,const unsigned char*,int,int,int);
 extern int noemailerPgRecover(uintptr_t);
 extern int noemailerPgStatus(uintptr_t,int[5]);
-static int pg_mode;
+extern intptr_t noemailerNoeOpen(const char*);
+extern int noemailerNoeClose(uintptr_t);
+extern int noemailerNoeEnqueue(uintptr_t,const unsigned char*,size_t,const unsigned char*,size_t,const unsigned char*,size_t,unsigned char*);
+extern int noemailerNoeClaim(uintptr_t,unsigned char*,unsigned char*,unsigned char*,size_t,unsigned char*,size_t,unsigned char*,size_t,size_t*);
+extern int noemailerNoeFinish(uintptr_t,const unsigned char*,const unsigned char*,int,int,int);
+extern int noemailerNoeRecover(uintptr_t);
+extern int noemailerNoeStatus(uintptr_t,int[5]);
+static int pg_mode, noe_mode;
 static intptr_t openq(const char *path);
-static int qclose(uintptr_t h){return pg_mode?noemailerPgClose(h):noemailerQueueClose(h);}
-static int qenq(uintptr_t h,const unsigned char*a,size_t an,const unsigned char*b,size_t bn,const unsigned char*m,size_t mn,unsigned char*id){return pg_mode?noemailerPgEnqueue(h,a,an,b,bn,m,mn,id):noemailerQueueEnqueue(h,a,an,b,bn,m,mn,id);}
-static int qclaim(uintptr_t h,unsigned char*j,unsigned char*t,unsigned char*a,size_t ac,unsigned char*b,size_t bc,unsigned char*m,size_t mc,size_t*l){return pg_mode?noemailerPgClaim(h,j,t,a,ac,b,bc,m,mc,l):noemailerQueueClaim(h,j,t,a,ac,b,bc,m,mc,l);}
-static int qfinish(uintptr_t h,const unsigned char*j,const unsigned char*t,int s,int c,int d){return pg_mode?noemailerPgFinish(h,j,t,s,c,d):noemailerQueueFinish(h,j,t,s,c,d);}
-static int qrecover(uintptr_t h){return pg_mode?noemailerPgRecover(h):noemailerQueueRecover(h);}
+static int qclose(uintptr_t h){return noe_mode?noemailerNoeClose(h):pg_mode?noemailerPgClose(h):noemailerQueueClose(h);}
+static int qenq(uintptr_t h,const unsigned char*a,size_t an,const unsigned char*b,size_t bn,const unsigned char*m,size_t mn,unsigned char*id){return noe_mode?noemailerNoeEnqueue(h,a,an,b,bn,m,mn,id):pg_mode?noemailerPgEnqueue(h,a,an,b,bn,m,mn,id):noemailerQueueEnqueue(h,a,an,b,bn,m,mn,id);}
+static int qclaim(uintptr_t h,unsigned char*j,unsigned char*t,unsigned char*a,size_t ac,unsigned char*b,size_t bc,unsigned char*m,size_t mc,size_t*l){return noe_mode?noemailerNoeClaim(h,j,t,a,ac,b,bc,m,mc,l):pg_mode?noemailerPgClaim(h,j,t,a,ac,b,bc,m,mc,l):noemailerQueueClaim(h,j,t,a,ac,b,bc,m,mc,l);}
+static int qfinish(uintptr_t h,const unsigned char*j,const unsigned char*t,int s,int c,int d){return noe_mode?noemailerNoeFinish(h,j,t,s,c,d):pg_mode?noemailerPgFinish(h,j,t,s,c,d):noemailerQueueFinish(h,j,t,s,c,d);}
+static int qrecover(uintptr_t h){return noe_mode?noemailerNoeRecover(h):pg_mode?noemailerPgRecover(h):noemailerQueueRecover(h);}
 static int argc_; static char **argv_; static int called, service_status=1;
 static volatile sig_atomic_t stopping;
 static atomic_int failed;
@@ -113,7 +120,7 @@ static int deliver(const Config *c,const unsigned char *from,size_t fn,const uns
 reject:state=disposition(*code);
 done:noemailerNetClose(h);return state;
 }
-static intptr_t openq(const char *path){return pg_mode?noemailerPgOpen(getenv("NOEMAILER_PG_DSN")):noemailerQueueOpen((const unsigned char*)path,strlen(path));}
+static intptr_t openq(const char *path){return noe_mode?noemailerNoeOpen(path):pg_mode?noemailerPgOpen(getenv("NOEMAILER_PG_DSN")):noemailerQueueOpen((const unsigned char*)path,strlen(path));}
 static unsigned char *read_input(FILE *f,size_t cap,size_t *n){unsigned char *p=malloc(cap+1);if(!p)return NULL;*n=fread(p,1,cap+1,f);if(ferror(f)||*n>cap){free(p);return NULL;}return p;}
 static int enqueue(const char *db,const char *sender,const char *to){
  size_t n=0;unsigned char *raw=read_input(stdin,MAX_MESSAGE,&n);if(!raw||!mailbox((const unsigned char*)sender,strlen(sender))||!mailbox((const unsigned char*)to,strlen(to))||!wire(raw,n)){free(raw);return 1;}
@@ -127,7 +134,7 @@ static void *worker(void *arg){Worker *w=arg;intptr_t h=openq(w->path);unsigned 
   int code,state=deliver(&w->config,from,lens[0],to,lens[1],raw,lens[2],&code);int delay=15;for(size_t i=1;i<lens[3]&&delay<3600;i++)delay*=2;if(delay>3600)delay=3600;if(qfinish((uintptr_t)h,job,token,state,code,delay)!=1){atomic_store(&failed,1);break;}}
  qclose((uintptr_t)h);free(raw);return NULL;
 }
-static int status(const char *path){if(pg_mode){intptr_t h=openq(path);int counts[5];if(h<0)return 1;int good=noemailerPgStatus((uintptr_t)h,counts);qclose((uintptr_t)h);if(!good)return 1;const char*names[]={"pending","sending","sent","dead","uncertain"};for(int i=0;i<5;i++)printf("%s %d\n",names[i],counts[i]);return 0;}sqlite3 *db=NULL;sqlite3_stmt *s=NULL;int rc=1;if(sqlite3_open_v2(path,&db,SQLITE_OPEN_READONLY,NULL)!=SQLITE_OK)goto done;
+static int status(const char *path){if(pg_mode||noe_mode){intptr_t h=openq(path);int counts[5];if(h<0)return 1;int good=noe_mode?noemailerNoeStatus((uintptr_t)h,counts):noemailerPgStatus((uintptr_t)h,counts);qclose((uintptr_t)h);if(!good)return 1;const char*names[]={"pending","sending","sent","dead","uncertain"};for(int i=0;i<5;i++)printf("%s %d\n",names[i],counts[i]);return 0;}sqlite3 *db=NULL;sqlite3_stmt *s=NULL;int rc=1;if(sqlite3_open_v2(path,&db,SQLITE_OPEN_READONLY,NULL)!=SQLITE_OK)goto done;
  if(sqlite3_prepare_v2(db,"SELECT state,count(*) FROM native_mail_jobs GROUP BY state ORDER BY state",-1,&s,NULL)!=SQLITE_OK)goto done;
  const char *names[]={"pending","sending","sent","dead","uncertain"};int counts[5]={0},step;while((step=sqlite3_step(s))==SQLITE_ROW){int x=sqlite3_column_int(s,0);if(x<0||x>4)goto done;counts[x]=sqlite3_column_int(s,1);}if(step!=SQLITE_DONE)goto done;
  for(int i=0;i<5;i++)printf("%s %d\n",names[i],counts[i]);
@@ -143,7 +150,7 @@ static int run(void){
   if(auth&&!noemailerAuthAvailable()){fprintf(stderr,"native mail-auth provider unavailable\n");return 2;}
   return noemailerInboundRun(argv_[2],argv_[3],argv_[4],argv_[5],argv_[6],argv_[7],submission,auth);
  }
- const char*backend=getenv("NOEMAILER_QUEUE_BACKEND");if(backend&&strcmp(backend,"sqlite")){if(strcmp(backend,"postgresql")){fprintf(stderr,"unsupported native queue backend\n");return 2;}pg_mode=1;}
+ const char*backend=getenv("NOEMAILER_QUEUE_BACKEND");if(backend&&strcmp(backend,"sqlite")){if(!strcmp(backend,"postgresql"))pg_mode=1;else if(!strcmp(backend,"noesql"))noe_mode=1;else{fprintf(stderr,"unsupported native queue backend\n");return 2;}}
  if(argc_==5&&!strcmp(argv_[1],"enqueue"))return enqueue(argv_[2],argv_[3],argv_[4]);
  if(argc_==3&&!strcmp(argv_[1],"status"))return status(argv_[2]);
  if(argc_==4&&!strcmp(argv_[1],"recover")&&!strcmp(argv_[3],"ALL-WORKERS-STOPPED")){intptr_t h=openq(argv_[2]);if(h<0)return 1;int r=qrecover((uintptr_t)h);qclose((uintptr_t)h);if(r>=0)printf("%d\n",r);return r<0;}
