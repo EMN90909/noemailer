@@ -134,7 +134,15 @@ static int status(const char *path){if(pg_mode){intptr_t h=openq(path);int count
  rc=0;
 done:sqlite3_finalize(s);sqlite3_close(db);return rc;}
 static int number(const char *s,int min,int max){char *e=NULL;long n=strtol(s,&e,10);return e&&*e==0&&n>=min&&n<=max?(int)n:-1;}
+extern int noemailerInboundRun(const char*,const char*,const char*,const char*,const char*,const char*,int,int);
+extern int noemailerAuthAvailable(void);
 static int run(void){
+ if(argc_==9&&!strcmp(argv_[1],"inbound")){
+  int submission=!strcmp(argv_[8],"submission");if(!submission&&strcmp(argv_[8],"mx"))return 2;
+  int auth=getenv("NOEMAILER_CHECK_AUTH")&&strcmp(getenv("NOEMAILER_CHECK_AUTH"),"0");
+  if(auth&&!noemailerAuthAvailable()){fprintf(stderr,"native mail-auth provider unavailable\n");return 2;}
+  return noemailerInboundRun(argv_[2],argv_[3],argv_[4],argv_[5],argv_[6],argv_[7],submission,auth);
+ }
  const char*backend=getenv("NOEMAILER_QUEUE_BACKEND");if(backend&&strcmp(backend,"sqlite")){if(strcmp(backend,"postgresql")){fprintf(stderr,"unsupported native queue backend\n");return 2;}pg_mode=1;}
  if(argc_==5&&!strcmp(argv_[1],"enqueue"))return enqueue(argv_[2],argv_[3],argv_[4]);
  if(argc_==3&&!strcmp(argv_[1],"status"))return status(argv_[2]);
