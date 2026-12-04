@@ -68,27 +68,31 @@ class DeliveryQueue:
         pass
 
     def enqueue(self, message):
+        with self.transaction() as db:
+            return self.enqueue_in_transaction(db, message)
+
+    def enqueue_in_transaction(self, db, message):
+        """Internal: caller owns an active write transaction and its commit."""
         if not isinstance(message, Message) or not isinstance(message.data, bytes):
-            raise TypeError("expected composed Message")
+        raise TypeError("expected composed Message")
         import re
         if (not 0 < len(message.data) <= MAX_MESSAGE or not message.data.isascii()
-                or b"\x00" in message.data or re.search(rb"(?<!\r)\n|\r(?!\n)", message.data)
-                or any(len(line)>998 for line in message.data.split(b"\r\n"))):
-            raise ValueError("invalid wire message")
+            or b"\x00" in message.data or re.search(rb"(?<!\r)\n|\r(?!\n)", message.data)
+            or any(len(line)>998 for line in message.data.split(b"\r\n"))):
+        raise ValueError("invalid wire message")
         sender, targets = mailbox(message.sender), recipients(message.recipients)
         if not targets:
-            raise ValueError("recipient required")
+        raise ValueError("recipient required")
         key, now = uuid.uuid4().hex, time.time()
-        with self.transaction() as db:
-            self.lock_quota(db)
-            n = db.execute("SELECT count(*) FROM jobs").fetchone()[0]
-            size = db.execute("SELECT coalesce(sum(length(data)),0) FROM messages").fetchone()[0]
-            if n + len(targets) > self.max_jobs or size + len(message.data) > self.max_bytes:
-                raise QueueFull("queue capacity reached; purge completed jobs")
-            db.execute("INSERT INTO messages VALUES(?,?,?,?,?)",
-                       (key, sender, message.message_id, message.data, now))
-            db.executemany("INSERT INTO jobs(id,message,recipient,state,due,updated) VALUES(?,?,?,'pending',?,?)",
-                           [(uuid.uuid4().hex,key,r,now,now) for r in targets])
+        self.lock_quota(db)
+        n = db.execute("SELECT count(*) FROM jobs").fetchone()[0]
+        size = db.execute("SELECT coalesce(sum(length(data)),0) FROM messages").fetchone()[0]
+        if n + len(targets) > self.max_jobs or size + len(message.data) > self.max_bytes:
+            raise QueueFull("queue capacity reached; purge completed jobs")
+        db.execute("INSERT INTO messages VALUES(?,?,?,?,?)",
+                   (key, sender, message.message_id, message.data, now))
+        db.executemany("INSERT INTO jobs(id,message,recipient,state,due,updated) VALUES(?,?,?,'pending',?,?)",
+                       [(uuid.uuid4().hex,key,r,now,now) for r in targets])
         return key
 
     def claim(self):
