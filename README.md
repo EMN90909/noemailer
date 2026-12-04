@@ -48,6 +48,19 @@ src/
 
 The optional runtime now includes `runtime/smtp_transport.py`: verified TLS, SMTP password and XOAUTH2 authentication, multipart text/HTML, attachments, inline CID images, To/Cc/Bcc envelopes, per-recipient results, SIZE checks and bounded connection pooling. See [SMTP API](docs/SMTP.md). This is not the native TLS implementation; it does not establish production qualification. The agent approval path remains separate.
 
+## Loom single-binary build (Linux/ELF preview)
+
+With Noqeri 0.1.5.5-compatible SDK, a GCC-compatible toolchain, pkg-config and static OpenSSL/SQLite development archives:
+
+```sh
+./scripts/build-service.sh loom
+./scripts/qualify-native.sh loom sqlite
+```
+
+Loom links the Noqeri-generated service entry and native providers into one ELF executable, with GCC cross-object LTO and section garbage collection. The default Loom profile includes SQLite, TLS, DKIM signing and inbound/outbound SMTP; optional PostgreSQL and experimental NoeSQL require `NOEMAILER_PROFILE=full` plus their static archives. Unsupported backends fail explicitly in the SQLite-only profile. Set `NOEMAILER_NATIVE_CPU=1` for a host-specific build (not portable to older CPUs). Runtime data, credentials, certificates and trust roots remain external. Noqeri Leash checks pure MIME source with `--safe`; C providers are outside its proof boundary. The static build rejects ELF shared-library dependencies rather than silently falling back. Static linking may increase executable file size relative to dynamic linking; it removes separate shared-library deployment requirements, not necessarily RSS.
+
+This path is committed for qualification; it is not yet a measured Loom performance result. The explicit `noqeri` and `standalone` builds remain available for compatibility/diagnostics.
+
 ## Native mail service preview
 
 The Python-free service build uses a Noqeri entry point and native C11 providers for outbound SMTP, DKIM signing, local-recipient inbound STARTTLS/AUTH, SQLite and libpq PostgreSQL queues. An opt-in NoeSQL metadata/spool adapter and optional SPF/DKIM verification plus DMARC discovery are available. See [native qualification and backend setup](docs/NATIVE_QUALIFICATION.md). Run `./scripts/build-service.sh noqeri` with a compatible compiler or `./scripts/qualify-components.sh` for isolated component tests. Full Noqeri executable qualification, live PostgreSQL/NoeSQL integration, authentication provider builds and public MX certification are pending.

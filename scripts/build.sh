@@ -2,11 +2,9 @@
 set -eu
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-for source in $(find src -type f -name '*.noqeri' | sort); do
-    noqeri check "$source"
+NOQERI="${NOQERI:-noqeri}"
+find src examples -type f -name '*.noqeri' | sort | while IFS= read -r source; do
+    "$NOQERI" check "$source"
 done
-for example in $(find examples -type f -name '*.noqeri' | sort); do
-    noqeri check "$example"
-done
-mkdir -p build
-noqeri build-exe src/nodemailer.noqeri build/noemailer --backend=c --static
+# Build the actual mail service, not the previous banner-only smoke executable.
+exec ./scripts/build-service.sh "${1:-loom}"

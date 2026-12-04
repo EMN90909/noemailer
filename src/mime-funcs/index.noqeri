@@ -4,59 +4,79 @@ module noemailer.mime_funcs
 import "../mailer/index.noqeri"
 import "../qp/index.noqeri"
 
-function mime_append(output: []u8, used: *usize, value: []u8): bool {
-    if used == null || used[0] > len(output) || len(value) > len(output) - used[0] { return false }
+// Return the next cursor by value; no mutable raw cursor aliases cross calls.
+function mime_append(output: []u8, used: isize, value: []u8): isize {
+    if used < 0 as isize { return -1 as isize }
+    let start: usize = used as usize
+    if start > len(output) || len(value) > len(output) - start { return -1 as isize }
     let i: usize = 0 as usize
     while i < len(value) {
-        output[used[0]] = value[i]
-        used[0] = used[0] + 1 as usize
+        output[start + i] = value[i]
         i = i + 1 as usize
     }
-    return true
+    return (start + len(value)) as isize
 }
 
 export function noemailer_mime_build(from: []u8, to: []u8, subject: []u8, body: []u8, output: []u8): isize {
     if !noemailer_email_valid(from) || !noemailer_email_valid(to) || !noemailer_header_safe(subject) || !noemailer_body_valid(body) { return -2 as isize }
-    let used: usize = 0 as usize
+    let cursor: isize = 0 as isize
     let fromHeader: [u8; 6] = [70 as u8,114 as u8,111 as u8,109 as u8,58 as u8,32 as u8]
     let toHeader: [u8; 4] = [84 as u8,111 as u8,58 as u8,32 as u8]
     let subjectHeader: [u8; 9] = [83 as u8,117 as u8,98 as u8,106 as u8,101 as u8,99 as u8,116 as u8,58 as u8,32 as u8]
     let mimeHeader: [u8; 19] = [77 as u8,73 as u8,77 as u8,69 as u8,45 as u8,86 as u8,101 as u8,114 as u8,115 as u8,105 as u8,111 as u8,110 as u8,58 as u8,32 as u8,49 as u8,46 as u8,48 as u8,13 as u8,10 as u8]
     let contentHeader: [u8; 41] = [67 as u8,111 as u8,110 as u8,116 as u8,101 as u8,110 as u8,116 as u8,45 as u8,84 as u8,121 as u8,112 as u8,101 as u8,58 as u8,32 as u8,116 as u8,101 as u8,120 as u8,116 as u8,47 as u8,112 as u8,108 as u8,97 as u8,105 as u8,110 as u8,59 as u8,32 as u8,99 as u8,104 as u8,97 as u8,114 as u8,115 as u8,101 as u8,116 as u8,61 as u8,117 as u8,116 as u8,102 as u8,45 as u8,56 as u8,13 as u8,10 as u8]
     let transferHeader: [u8; 47] = [67 as u8,111 as u8,110 as u8,116 as u8,101 as u8,110 as u8,116 as u8,45 as u8,84 as u8,114 as u8,97 as u8,110 as u8,115 as u8,102 as u8,101 as u8,114 as u8,45 as u8,69 as u8,110 as u8,99 as u8,111 as u8,100 as u8,105 as u8,110 as u8,103 as u8,58 as u8,32 as u8,113 as u8,117 as u8,111 as u8,116 as u8,101 as u8,100 as u8,45 as u8,112 as u8,114 as u8,105 as u8,110 as u8,116 as u8,97 as u8,98 as u8,108 as u8,101 as u8,13 as u8,10 as u8,13 as u8,10 as u8]
-    if !mime_append(output, &used, slice(fromHeader)) || !mime_append(output, &used, from) { return -1 as isize }
+    cursor = mime_append(output, cursor, slice(fromHeader))
+    cursor = mime_append(output, cursor, from)
+    if cursor < 0 as isize { return -1 as isize }
     let crlf: [u8; 2] = [13 as u8,10 as u8]
-    if !mime_append(output, &used, slice(crlf)) || !mime_append(output, &used, slice(toHeader)) || !mime_append(output, &used, to) { return -1 as isize }
-    if !mime_append(output, &used, slice(crlf)) || !mime_append(output, &used, slice(subjectHeader)) || !mime_append(output, &used, subject) { return -1 as isize }
-    if !mime_append(output, &used, slice(crlf)) || !mime_append(output, &used, slice(mimeHeader)) || !mime_append(output, &used, slice(contentHeader)) || !mime_append(output, &used, slice(transferHeader)) { return -1 as isize }
+    cursor = mime_append(output, cursor, slice(crlf))
+    cursor = mime_append(output, cursor, slice(toHeader))
+    cursor = mime_append(output, cursor, to)
+    if cursor < 0 as isize { return -1 as isize }
+    cursor = mime_append(output, cursor, slice(crlf))
+    cursor = mime_append(output, cursor, slice(subjectHeader))
+    cursor = mime_append(output, cursor, subject)
+    if cursor < 0 as isize { return -1 as isize }
+    cursor = mime_append(output, cursor, slice(crlf))
+    cursor = mime_append(output, cursor, slice(mimeHeader))
+    cursor = mime_append(output, cursor, slice(contentHeader))
+    cursor = mime_append(output, cursor, slice(transferHeader))
+    if cursor < 0 as isize { return -1 as isize }
 
     let encoded: [u8; 38000]
     let encodedLength: isize = noemailer_qp_encode(body, slice(encoded))
     if encodedLength < 0 as isize { return -1 as isize }
-    let wire: []u8 = slice(&encoded[0 as usize], encodedLength as usize)
+    let wireLength: usize = encodedLength as usize
+    if wireLength > 38000 as usize { return -1 as isize }
     let lineStart: bool = true
     let i: usize = 0 as usize
-    while i < len(wire) {
-        let c: u8 = wire[i]
+    while i < wireLength {
+        let c: u8 = encoded[i]
         if c == 13 as u8 || c == 10 as u8 {
-            if !mime_append(output, &used, slice(crlf)) { return -1 as isize }
-            if c == 13 as u8 && i + 1 as usize < len(wire) && wire[i + 1 as usize] == 10 as u8 { i = i + 1 as usize }
+            cursor = mime_append(output, cursor, slice(crlf))
+            if cursor < 0 as isize { return -1 as isize }
+            if c == 13 as u8 && i + 1 as usize < wireLength && encoded[i + 1 as usize] == 10 as u8 { i = i + 1 as usize }
             lineStart = true
         } else {
             if lineStart && c == 46 as u8 {
-                let dot: [u8; 1] = [46 as u8]
-                if !mime_append(output, &used, slice(dot)) { return -1 as isize }
+                if cursor as usize >= len(output) { return -1 as isize }
+                output[cursor as usize] = 46 as u8
+                cursor = cursor + 1 as isize
             }
-            let one: [u8; 1] = [c]
-            if !mime_append(output, &used, slice(one)) { return -1 as isize }
+            if cursor as usize >= len(output) { return -1 as isize }
+            output[cursor as usize] = c
+            cursor = cursor + 1 as isize
             lineStart = false
         }
         i = i + 1 as usize
     }
+    let used: usize = cursor as usize
     if used < 2 as usize || output[used - 2 as usize] != 13 as u8 || output[used - 1 as usize] != 10 as u8 {
-        if !mime_append(output, &used, slice(crlf)) { return -1 as isize }
+        cursor = mime_append(output, cursor, slice(crlf))
+        if cursor < 0 as isize { return -1 as isize }
     }
-    return used as isize
+    return cursor
 }
 
 export function noemailer_mime_protocol_version(): int { return 1 }
