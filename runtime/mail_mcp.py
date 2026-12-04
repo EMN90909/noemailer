@@ -3,7 +3,10 @@
 import os
 import sqlite3
 from pathlib import Path
-from smtp_transport import compose, mailbox
+if __package__:
+    from .smtp_transport import compose, mailbox
+else:
+    from smtp_transport import compose, mailbox
 
 def tool_list():
     def tool(name,description,properties,required):

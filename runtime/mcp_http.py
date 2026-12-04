@@ -8,7 +8,10 @@ import hmac
 import ssl
 import threading
 import time
-from noemailer_ai import MCP, Provider, MAX
+if __package__:
+    from .noemailer_ai import MCP, Provider, MAX
+else:
+    from noemailer_ai import MCP, Provider, MAX
 
 VERSION="2025-11-25"
 class Server(ThreadingHTTPServer):

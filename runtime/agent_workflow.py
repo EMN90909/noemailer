@@ -9,8 +9,14 @@ import sqlite3
 import time
 from contextlib import closing
 from pathlib import Path
-from delivery_queue import DeliveryQueue, QueueFull
-from smtp_transport import compose, mailbox
+if __package__:
+    from .delivery_queue import DeliveryQueue, QueueFull
+else:
+    from delivery_queue import DeliveryQueue, QueueFull
+if __package__:
+    from .smtp_transport import compose, mailbox
+else:
+    from smtp_transport import compose, mailbox
 
 ID = re.compile(r"^[A-Za-z0-9_-]{16,80}$")
 MAX_DRAFTS = 5000
@@ -148,7 +154,10 @@ class AgentStore:
             if any(settings):
                 if not all(settings):
                     raise AgentError("signing_configuration")
-                from dkim_signer import sign_file
+                if __package__:
+                    from .dkim_signer import sign_file
+                else:
+                    from dkim_signer import sign_file
                 message = sign_file(message,settings[1],settings[2],settings[0])
             try:
                 queue_id = self.queue.enqueue_in_transaction(db,message)

@@ -1,9 +1,18 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """Optional NoeMailer AI/MCP reference runtime; no external dependencies."""
 import json, math, os, re, ssl, sys, urllib.request, urllib.parse
-import mail_mcp
-import agent_workflow
-import agent_inbox
+if __package__:
+    from . import mail_mcp
+else:
+    import mail_mcp
+if __package__:
+    from . import agent_workflow
+else:
+    import agent_workflow
+if __package__:
+    from . import agent_inbox
+else:
+    import agent_inbox
 from dataclasses import dataclass
 from email import policy
 from email.parser import BytesParser

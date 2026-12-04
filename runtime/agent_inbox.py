@@ -6,7 +6,10 @@ import sqlite3
 import re
 from pathlib import Path
 from contextlib import closing
-from agent_workflow import AgentError, allowed
+if __package__:
+    from .agent_workflow import AgentError, allowed
+else:
+    from agent_workflow import AgentError, allowed
 
 def tools():
     return [

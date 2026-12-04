@@ -7,7 +7,10 @@ import sqlite3
 import time
 import uuid
 import smtplib
-from smtp_transport import Message, mailbox, recipients, MAX_MESSAGE, DeliveryError
+if __package__:
+    from .smtp_transport import Message, mailbox, recipients, MAX_MESSAGE, DeliveryError
+else:
+    from smtp_transport import Message, mailbox, recipients, MAX_MESSAGE, DeliveryError
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS messages (

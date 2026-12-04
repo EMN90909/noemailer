@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "noemailer"
+version = "0.4.0.dev0"
+description = "NoeMailer SMTP and AI agent reference runtime"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT OR Apache-2.0"}
+dependencies = []
+
+[project.optional-dependencies]
+dkim = ["dkimpy>=1.1.8,<2"]
+postgres = ["psycopg[binary]>=3.2,<4"]
+mx = ["aiosmtpd>=1.4.6,<2", "dnspython>=2.6,<3", "pyspf>=2.0.14,<3", "dkimpy>=1.1.8,<2"]
+
+[project.scripts]
+noemailer-py = "noemailer.__main__:main"
+noemailer-service = "noemailer.mail_service:main"
+noemailer-mcp = "noemailer.noemailer_ai:main"
+noemailer-mcp-http = "noemailer.mcp_http:main"
+noemailer-api = "noemailer.http_api:main"
+noemailer-operator = "noemailer.agent_workflow:main"
+
+[tool.setuptools]
+packages = ["noemailer"]
+package-dir = {"noemailer" = "runtime"}
