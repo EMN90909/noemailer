@@ -2,7 +2,7 @@
 # Development test only. No Python runtime dependency in the native mailer.
 import os, pathlib, socket, sqlite3, ssl, subprocess, tempfile, time, unittest, smtplib
 ROOT=pathlib.Path(__file__).resolve().parents[1]
-BIN=ROOT/"build/noemailer-smtp"
+BIN=pathlib.Path(os.environ.get("NOEMAILER_TEST_BIN",str(ROOT/"build/noemailer-smtp")))
 class NativeSMTP(unittest.TestCase):
     def test_tls_modes_and_no_relay(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -28,14 +28,28 @@ static uint8_t* load(const char* path,size_t* n) {
     if(bad||!noemailerSmtpValidateMessage(data,*n)){free(data);fprintf(stderr,"invalid message file\n");return 0;}
     return data;
 }
-static int submit(const char* host,unsigned port,int tls,const uint8_t* from,size_t fn,const uint8_t* to,size_t tn,const uint8_t* data,size_t n) {
+static NoemailerSmtpPool* pool(const char* host,unsigned port,int tls,unsigned count,unsigned messages) {
     const char* user=getenv("NOEMAILER_SMTP_USER"),*pass=getenv("NOEMAILER_SMTP_PASSWORD");
+    const char* token=getenv("NOEMAILER_SMTP_ACCESS_TOKEN"),*method=getenv("NOEMAILER_SMTP_AUTH");
     if(!user)user="";
     if(!pass)pass="";
-    return noemailerSmtpSubmit(bytes(host),strlen(host),port,30000,tls,
-        bytes(user),strlen(user),bytes(pass),strlen(pass),from,fn,to,tn,data,n);
+    int auth=0;
+    if(token&&*token){if(*pass)return NULL;pass=token;auth=3;}
+    if(method&&*method){
+        int selected=!strcmp(method,"plain")?1:!strcmp(method,"login")?2:!strcmp(method,"xoauth2")?3:-1;
+        if(selected<0||(auth&&selected!=auth)||(selected==3&&auth!=3))return NULL;
+        auth=selected;
+    }
+    return noemailerSmtpPoolOpen(bytes(host),strlen(host),port,30000,tls,bytes(user),strlen(user),bytes(pass),strlen(pass),auth,count,messages);
 }
-static int work(const char* db,const char* host,unsigned port,int tls) {
+static int submit(const char* host,unsigned port,int tls,const uint8_t* from,size_t fn,const uint8_t* to,size_t tn,const uint8_t* data,size_t n) {
+    NoemailerSmtpPool* p=pool(host,port,tls,1,1);
+    if(!p)return -1;
+    int result=noemailerSmtpPoolSend(p,from,fn,to,tn,data,n);
+    noemailerSmtpPoolClose(p);
+    return result;
+}
+static int work(const char* db,const char* host,unsigned port,int tls,unsigned jobs) {
     if(!port||tls<0||!*host||strlen(host)>253)return 2;
     intptr_t q=noemailerQueueOpen(bytes(db),strlen(db));
     if(q<0)return 1;
@@ -43,11 +57,15 @@ static int work(const char* db,const char* host,unsigned port,int tls) {
     size_t lengths[4]={0};
     uint8_t* mime=malloc(MAX_MIME);
     if(!mime){noemailerQueueClose((uintptr_t)q);return 1;}
+    NoemailerSmtpPool* p=pool(host,port,tls,1,jobs);
+    if(!p){free(mime);noemailerQueueClose((uintptr_t)q);return 1;}
+    int status=0;
+    for(unsigned j=0;j<jobs;j++) {
     int r=noemailerQueueClaim((uintptr_t)q,id,token,sender,sizeof sender,recipient,sizeof recipient,mime,MAX_MIME,lengths);
-    int status=1;
-    if(r==0){puts("queue empty");status=0;}
+    if(r==0){puts("queue empty");break;}
+    if(r<0){status=1;break;}
     if(r==1) {
-        int code=submit(host,port,tls,sender,lengths[0],recipient,lengths[1],mime,lengths[2]);
+        int code=noemailerSmtpPoolSend(p,sender,lengths[0],recipient,lengths[1],mime,lengths[2]);
         int state=3,delay=0;
         if(code==250)state=2;
         else if(code==-3)state=4;
@@ -57,9 +75,11 @@ static int work(const char* db,const char* host,unsigned port,int tls) {
         }
         if(noemailerQueueFinish((uintptr_t)q,id,token,state,code,delay)==1){
             printf("job %.*s SMTP result %d, requested state %d\n",32,(const char*)id,code,state);
-            status=code==-3?3:code==250?0:1;
-        }else fprintf(stderr,"queue transition failed; stop workers and reconcile claim\n");
+            if(code!=250){status=code==-3?3:1;break;}
+        }else {fprintf(stderr,"queue transition failed; stop workers and reconcile claim\n");status=1;break;}
     }
+    }
+    noemailerSmtpPoolClose(p);
     free(mime);
     if(!noemailerQueueClose((uintptr_t)q))return 1;
     return status;
@@ -67,6 +87,10 @@ static int work(const char* db,const char* host,unsigned port,int tls) {
 int main(int argc,char** argv) {
     signal(SIGPIPE,SIG_IGN);
     umask(0077);
+#ifdef NOEMAILER_LOOM
+    extern int64_t noqeri_entry(void*);
+    if(argc==2&&!strcmp(argv[1],"abi-check"))return (int)noqeri_entry(NULL);
+#endif
     if(argc==8&&!strcmp(argv[1],"send")) {
         size_t n=0;
         uint8_t* data=load(argv[7],&n);
@@ -91,7 +115,14 @@ int main(int argc,char** argv) {
         return 1;
     }
     if(argc==6&&!strcmp(argv[1],"work"))
-        return work(argv[2],argv[3],portnum(argv[4]),mode(argv[5]));
+        return work(argv[2],argv[3],portnum(argv[4]),mode(argv[5]),1);
+    if(argc==7&&!strcmp(argv[1],"work-pool")){
+        unsigned count=portnum(argv[6]);
+        if(!count||count>1000)return 2;
+        return work(argv[2],argv[3],portnum(argv[4]),mode(argv[5]),count);
+    }
+    if(argc==9&&!strcmp(argv[1],"serve-mx")&&!strcmp(argv[8],"--public"))
+        return noemailerSmtpServeMX(portnum(argv[2]),argv[3],argv[4],argv[5],argv[6],argv[7],8);
     if(argc==4&&!strcmp(argv[1],"recover")&&!strcmp(argv[3],"--all-workers-stopped")) {
         intptr_t q=noemailerQueueOpen(bytes(argv[2]),strlen(argv[2]));
         if(q<0)return 1;
@@ -100,6 +131,6 @@ int main(int argc,char** argv) {
         if(rc>=0&&closed){printf("quarantined %d interrupted claims\n",rc);return 0;}
         return 1;
     }
-    fprintf(stderr,"Usage:\n  noemailer-smtp send HOST PORT starttls|implicit FROM TO MESSAGE.eml\n  noemailer-smtp serve PORT LOCAL_RECIPIENT INBOX.db CERT.pem KEY.pem starttls|implicit\n  noemailer-smtp enqueue QUEUE.db FROM TO MESSAGE.eml\n  noemailer-smtp work QUEUE.db HOST PORT starttls|implicit\n  noemailer-smtp recover QUEUE.db --all-workers-stopped\n");
+    fprintf(stderr,"Usage:\n  noemailer-smtp send HOST PORT starttls|implicit FROM TO MESSAGE.eml\n  noemailer-smtp serve PORT LOCAL_RECIPIENT INBOX.db CERT.pem KEY.pem starttls|implicit\n  noemailer-smtp enqueue QUEUE.db FROM TO MESSAGE.eml\n  noemailer-smtp work QUEUE.db HOST PORT starttls|implicit\n  noemailer-smtp work-pool QUEUE.db HOST PORT starttls|implicit MAX_JOBS\n  noemailer-smtp serve-mx PORT HOSTNAME LOCAL_RECIPIENT INBOX.db CERT.pem KEY.pem --public\n  noemailer-smtp recover QUEUE.db --all-workers-stopped\n");
     return 2;
 }

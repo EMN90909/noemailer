@@ -58,3 +58,35 @@ No persistent connection reuse or automatic worker supervision is provided.
 Missing: public MX routing, SMTPUTF8, AUTH LOGIN/XOAUTH2, inbound AUTH, SPF/DMARC,
 native pooled delivery workers, multi-recipient
 submission API, graceful server shutdown, and production benchmarks.
+
+
+## Extended native SMTP
+
+The bounded pool owns up to 16 connections, checks reused sessions with NOOP,
+expires idle connections, discards failed sessions, and never automatically
+replays an ambiguous transaction. A single queue worker can reuse one
+connection across multiple jobs with work-pool; independent worker processes
+remain supported. Stop callers before closing a pool. Busy pools return -5.
+
+Set NOEMAILER_SMTP_AUTH=login or plain to select a password mechanism;
+NOEMAILER_SMTP_ACCESS_TOKEN selects XOAUTH2 instead of password authentication.
+All submission modes require authenticated TLS. OAuth token refresh belongs
+to the calling application.
+
+SMTPUTF8 supports validated UTF-8 local parts and UTF-8 MIME, with ASCII
+A-label domains; SMTPUTF8 and 8BITMIME must be advertised before sending
+internationalized mail. IDNA conversion and arbitrary non-UTF-8 8-bit payloads
+are not implemented.
+
+The explicit serve-mx command binds IPv4 interfaces, permits opportunistic TLS
+for server-to-server delivery, and accepts only one configured local mailbox.
+It does not authenticate or relay for clients. Configure DNS MX/A records,
+firewall, trusted certificates, rate controls and monitoring before exposing
+it. SPF/DMARC/DKIM inbound policy, IPv6, multiple domains, DNS MX discovery,
+and production anti-abuse qualification remain outstanding.
+
+Static Loom build: sh scripts/build-loom-smtp.sh (requires compiler PR #156
+and native static OpenSSL/SQLite/libc archives). Fails if ELF has INTERP or
+NEEDED entries. Runs the ABI fixture and full local SMTP wire suite on the
+resulting binary. System certificate files and OS resolver configuration remain
+external; glibc static DNS/NSS portability is not guaranteed.

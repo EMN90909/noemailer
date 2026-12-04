@@ -36,6 +36,8 @@ src/
 
 ## Native SMTP executable (experimental)
 
+Extended preview adds a bounded reusable connection pool, LOGIN/XOAUTH2 submission, SMTPUTF8 negotiation and an opt-in IPv4 local-recipient MX listener. Static Loom linking has a separate fail-closed test script; see the native guide for limitations.
+
 A separate Linux/POSIX native SMTP client and TLS local-recipient server are available through `sh scripts/build-native-smtp.sh`. The executable uses C/OpenSSL/SQLite, not Python or Node.js; see [native SMTP guide](docs/NATIVE_SMTP.md) for build, delivery, inbound storage and compiler ABI requirements. This does not replace the older smoke-build entry point or establish production qualification.
 
 ## Implemented today

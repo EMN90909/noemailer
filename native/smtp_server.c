@@ -19,7 +19,7 @@
 #include <time.h>
 
 #define MAX_BODY (2u*1024u*1024u)
-typedef struct {SSL_CTX* ctx;const char* recipient;const char* db;int implicit;unsigned max;atomic_uint active;} Server;
+typedef struct {SSL_CTX* ctx;const char* recipient;const char* db;int implicit,mx;const char* hostname;unsigned max;atomic_uint active;} Server;
 typedef struct {Server* server;int fd;SSL* ssl;int64_t deadline;} Client;
 static int64_t now(void) {
     struct timespec t;
@@ -41,7 +41,7 @@ static int readline(Client* c,char* out,size_t cap) {
     while(n+1<cap&&live(c)) {
         unsigned char b;
         int k=c->ssl?SSL_read(c->ssl,&b,1):(int)recv(c->fd,&b,1,0);
-        if(k!=1||!b||b>127)return -1;
+        if(k!=1||!b)return -1;
         if(b=='\n'){
             if(!n||out[n-1]!='\r')return -1;
             out[n-1]=0;
@@ -90,19 +90,22 @@ static int address(const char* row,const char* prefix,char out[255],int empty) {
 static void* session(void* arg) {
     Client* c=arg;
     char row[1004],sender[255],target[255];
-    int greeted=0,mail=0,rcpt=0;
+    int greeted=0,mail=0,rcpt=0,utf8=0,bit8=0;
+    char response[512];
     char* body=0;
     c->deadline=now()+300000;
     if(c->server->implicit&&!upgrade(c))goto done;
-    if(!say(c,"220 localhost NoeMailer ESMTP\r\n"))goto done;
+    snprintf(response,sizeof response,"220 %s NoeMailer ESMTP\r\n",c->server->hostname);
+    if(!say(c,response))goto done;
     for(int commands=0;commands<1000&&live(c);commands++) {
         if(readline(c,row,513)<0)break;
         if(!strcasecmp(row,"QUIT")){say(c,"221 bye\r\n");break;}
         if(!strncasecmp(row,"EHLO ",5)&&row[5]) {
-            greeted=1;mail=rcpt=0;
-            if(!say(c,c->ssl?"250-localhost\r\n250 SIZE 2097152\r\n":"250-localhost\r\n250-STARTTLS\r\n250 SIZE 2097152\r\n"))break;
+            greeted=1;mail=rcpt=utf8=bit8=0;
+            snprintf(response,sizeof response,"250-%s\r\n%s250-SMTPUTF8\r\n250-8BITMIME\r\n250 SIZE 2097152\r\n",c->server->hostname,c->ssl?"":"250-STARTTLS\r\n");
+            if(!say(c,response))break;
         } else if(!strncasecmp(row,"HELO ",5)&&row[5]) {
-            greeted=1;mail=rcpt=0;if(!say(c,"250 localhost\r\n"))break;
+            greeted=1;mail=rcpt=0;snprintf(response,sizeof response,"250 %s\r\n",c->server->hostname);if(!say(c,response))break;
         } else if(!strcasecmp(row,"NOOP")) {
             if(!say(c,"250 OK\r\n"))break;
         } else if(!strcasecmp(row,"RSET")) {
@@ -110,30 +113,44 @@ static void* session(void* arg) {
         } else if(!strcasecmp(row,"STARTTLS")) {
             if(!greeted||c->ssl||mail){if(!say(c,"503 bad sequence\r\n"))break;continue;}
             if(!say(c,"220 begin TLS\r\n")||!upgrade(c))break;
-            greeted=mail=rcpt=0;
+            greeted=mail=rcpt=utf8=bit8=0;
         } else if(!greeted) {
             if(!say(c,"503 EHLO first\r\n"))break;
-        } else if(!c->ssl) {
+        } else if(!c->ssl&&!c->server->mx) {
             if(!say(c,"530 TLS required\r\n"))break;
         } else if(!strncasecmp(row,"MAIL FROM:",10)) {
             mail=rcpt=0;
-            /* Permit the SIZE extension only as a bounded decimal value. */
-            char* size=strchr(row+10,'>');
-            if(size&&size[1]) {
-                char* suffix=size+1;
-                if(strncasecmp(suffix," SIZE=",6)||!suffix[6]||strspn(suffix+6,"0123456789")!=strlen(suffix+6)){
-                    if(!say(c,"501 unsupported parameter\r\n"))break;
-                    continue;
+            utf8=bit8=0;
+            char* end=strchr(row+10,'>');
+            int invalid=0,large=0,size_seen=0;
+            if(end&&end[1]) {
+                char* p=end+1;
+                while(*p){
+                    if(*p!=' '){invalid=1;break;}
+                    p++;
+                    size_t n=strcspn(p," ");
+                    if(n==8&&!strncasecmp(p,"SMTPUTF8",8)&&!utf8)utf8=1;
+                    else if(n==13&&!strncasecmp(p,"BODY=8BITMIME",13)&&!bit8)bit8=1;
+                    else if(n>5&&!strncasecmp(p,"SIZE=",5)&&!size_seen){
+                        size_seen=1;
+                        unsigned long long value=0;
+                        for(size_t j=5;j<n;j++){
+                            if(p[j]<'0'||p[j]>'9'){invalid=1;break;}
+                            if(value>MAX_BODY){large=1;break;}
+                            value=value*10+(unsigned)(p[j]-'0');
+                        }
+                        if(value>MAX_BODY)large=1;
+                    }else {invalid=1;break;}
+                    p+=n;
                 }
-                errno=0;unsigned long long value=strtoull(suffix+6,0,10);
-                if(errno||value>MAX_BODY){if(!say(c,"552 too large\r\n"))break;continue;}
-                size[1]=0;
+                end[1]=0;
             }
-            if(!address(row,"MAIL FROM:<",sender,1)){if(!say(c,"501 invalid sender\r\n"))break;continue;}
+            if(invalid||large){if(!say(c,large?"552 too large\r\n":"501 unsupported parameter\r\n"))break;continue;}
+            if(!address(row,"MAIL FROM:<",sender,1)||(!utf8&&noemailerSmtpHas8bit((const uint8_t*)sender,strlen(sender)))){if(!say(c,"501 invalid sender\r\n"))break;continue;}
             mail=1;if(!say(c,"250 sender OK\r\n"))break;
         } else if(!strncasecmp(row,"RCPT TO:",8)) {
             if(!mail){if(!say(c,"503 MAIL first\r\n"))break;continue;}
-            if(!address(row,"RCPT TO:<",target,0)||strcmp(target,c->server->recipient)){
+            if(!address(row,"RCPT TO:<",target,0)||strcmp(target,c->server->recipient)||(!utf8&&noemailerSmtpHas8bit((const uint8_t*)target,strlen(target)))){
                 if(!say(c,"550 recipient unavailable\r\n"))break;
                 continue;
             }
@@ -154,6 +171,12 @@ static void* session(void* arg) {
                 memcpy(body+total,p,(size_t)len);total+=(size_t)len;
                 body[total++]='\r';body[total++]='\n';
             }
+            if(!noemailerSmtpValidateMessage((const uint8_t*)body,total)||
+               (noemailerSmtpHas8bit((const uint8_t*)body,total)&&(!utf8||!bit8))){
+                free(body);body=0;mail=rcpt=0;
+                if(!say(c,"554 unsupported message encoding\r\n"))break;
+                continue;
+            }
             int ok=store(c,sender,c->server->recipient,body,total);
             free(body);body=0;mail=rcpt=0;
             if(!say(c,ok?"250 stored\r\n":"452 storage unavailable\r\n"))break;
@@ -169,8 +192,8 @@ done:
     free(c);
     return 0;
 }
-int noemailerSmtpServe(unsigned port,const char* recipient,const char* db,const char* cert,const char* key,int implicit,unsigned workers) {
-    if(!port||port>65535||!recipient||!db||!*db||!strcmp(db,":memory:")||
+static int serve(unsigned port,const char* recipient,const char* db,const char* cert,const char* key,int implicit,unsigned workers,int mx,const char* hostname) {
+    if(!hostname||!*hostname||strlen(hostname)>253||strspn(hostname,"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-")!=strlen(hostname)||!port||port>65535||!recipient||!db||!*db||!strcmp(db,":memory:")||
        !cert||!key||!workers||workers>32||!noemailerSmtpMailbox((const uint8_t*)recipient,strlen(recipient),0))return 1;
     sqlite3* check=open_db(db);
     if(!check)return 1;
@@ -179,15 +202,15 @@ int noemailerSmtpServe(unsigned port,const char* recipient,const char* db,const 
     if(!ctx||SSL_CTX_set_min_proto_version(ctx,TLS1_2_VERSION)!=1||
        SSL_CTX_use_certificate_chain_file(ctx,cert)!=1||SSL_CTX_use_PrivateKey_file(ctx,key,SSL_FILETYPE_PEM)!=1||
        SSL_CTX_check_private_key(ctx)!=1){SSL_CTX_free(ctx);return 1;}
-    Server server={.ctx=ctx,.recipient=recipient,.db=db,.implicit=implicit,.max=workers,.active=0};
+    Server server={.ctx=ctx,.recipient=recipient,.db=db,.implicit=implicit,.mx=mx,.hostname=hostname,.max=workers,.active=0};
     int fd=socket(AF_INET,SOCK_STREAM,0);
     int one=1;
-    struct sockaddr_in a={.sin_family=AF_INET,.sin_port=htons((uint16_t)port),.sin_addr.s_addr=htonl(INADDR_LOOPBACK)};
+    struct sockaddr_in a={.sin_family=AF_INET,.sin_port=htons((uint16_t)port),.sin_addr.s_addr=htonl(mx?INADDR_ANY:INADDR_LOOPBACK)};
     if(fd<0||setsockopt(fd,SOL_SOCKET,SO_REUSEADDR,&one,sizeof one)||bind(fd,(struct sockaddr*)&a,sizeof a)||listen(fd,32)){
         if(fd>=0)close(fd);
         SSL_CTX_free(ctx);return 1;
     }
-    fprintf(stderr,"NoeMailer listening on 127.0.0.1:%u\n",port);
+    fprintf(stderr,"NoeMailer listening on %s:%u\n",mx?"0.0.0.0":"127.0.0.1",port);
     for(;;) {
         int client=accept(fd,0,0);
         if(client<0){if(errno==EINTR)continue;break;}
@@ -208,4 +231,11 @@ int noemailerSmtpServe(unsigned port,const char* recipient,const char* db,const 
     while(atomic_load(&server.active)) {struct timespec t={0,10000000};nanosleep(&t,0);}
     SSL_CTX_free(ctx);
     return 1;
+}
+
+int noemailerSmtpServe(unsigned port,const char* recipient,const char* db,const char* cert,const char* key,int implicit,unsigned workers) {
+    return serve(port,recipient,db,cert,key,implicit,workers,0,"localhost");
+}
+int noemailerSmtpServeMX(unsigned port,const char* hostname,const char* recipient,const char* db,const char* cert,const char* key,unsigned workers) {
+    return serve(port,recipient,db,cert,key,0,workers,1,hostname);
 }
