@@ -3,7 +3,10 @@
 from dataclasses import replace
 from pathlib import Path
 import re
-from smtp_transport import Message, MAX_MESSAGE, mailbox
+if __package__:
+    from .smtp_transport import Message, MAX_MESSAGE, mailbox
+else:
+    from smtp_transport import Message, MAX_MESSAGE, mailbox
 
 def sign(message, domain, selector, private_key):
     import dkim

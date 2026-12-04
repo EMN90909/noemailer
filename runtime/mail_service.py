@@ -7,10 +7,22 @@ import os
 import signal
 import ssl
 import threading
-from queue_backend import open_queue
-from inbound_smtp import Inbox, SMTPServer
-from smtp_transport import SMTPConfig, SMTPPool, compose
-from dkim_signer import sign_file
+if __package__:
+    from .queue_backend import open_queue
+else:
+    from queue_backend import open_queue
+if __package__:
+    from .inbound_smtp import Inbox, SMTPServer
+else:
+    from inbound_smtp import Inbox, SMTPServer
+if __package__:
+    from .smtp_transport import SMTPConfig, SMTPPool, compose
+else:
+    from smtp_transport import SMTPConfig, SMTPPool, compose
+if __package__:
+    from .dkim_signer import sign_file
+else:
+    from dkim_signer import sign_file
 
 def main():
     parser=argparse.ArgumentParser(prog="noemailer-service")

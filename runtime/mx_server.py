@@ -8,8 +8,14 @@ import hmac
 import sqlite3
 from collections import OrderedDict
 from aiosmtpd.smtp import SMTP, AuthResult, LoginPassword
-from smtp_transport import mailbox
-from inbound_smtp import Inbox
+if __package__:
+    from .smtp_transport import mailbox
+else:
+    from smtp_transport import mailbox
+if __package__:
+    from .inbound_smtp import Inbox
+else:
+    from inbound_smtp import Inbox
 
 class RateLimiter:
     def __init__(self,limit=30,window=60,capacity=10000):
@@ -63,7 +69,10 @@ class Receiver:
         try:
             async with self.slots:
                 if self.check_auth:
-                    from mail_auth import evaluate
+                    if __package__:
+                        from .mail_auth import evaluate
+                    else:
+                        from mail_auth import evaluate
                     try:
                         verdict=await asyncio.to_thread(evaluate,raw,session.peer[0],envelope.mail_from,session.host_name)
                     except Exception:

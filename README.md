@@ -73,9 +73,15 @@ The native SQLite queue maintains transactional retained-row and MIME-byte count
 
 The optional reference runtime also provides RSA-SHA256 DKIM signing, an async local-recipient SMTP sink, SQLite WAL delivery queues with per-recipient jobs, bounded worker pools and a service CLI. See [mail service setup](docs/MAIL_SERVICE.md). The reference service remains available for compatibility; see the native service preview above. The service is not production-qualified.
 
+## Run NoeMailer from Python, Docker or Noqeri
+
+Install the reference runtime from this checkout with `python3 -m pip install .`, then run `noemailer-py api`, `noemailer-py mcp`, or `noemailer-py service`. A Docker Compose deployment and a separate native executable image are provided. External languages can use the versioned HTTP API, MCP, or standard SMTP. See [deployment and language integration](docs/INTEGRATION.md). REST remains a reference-runtime feature; the native executable includes a separate five-tool MCP surface. See [native MCP](docs/NATIVE_MCP.md).
+
 ## AI and MCP preview
 
-The native source exposes AI operation/provider identifiers and bounded JSON string quoting in `src/ai/index.noqeri`. Actual provider calls and MCP currently run in the optional Python 3.10+ reference runtime, not inside the Noqeri binary.
+The optional MCP agent workflow adds durable drafts, operator-only approval, atomic idempotent submission and per-recipient queue status. It is disabled by default and uses a dedicated reference SQLite queue. See [AI-native agent workflow](docs/AGENT_WORKFLOW.md). A separate opt-in scoped inbound inbox adds read-only metadata and plain-text access. Native single-binary MCP and SQLite agent workflow source is now included; compiler, transport and interoperability qualification remain pending.
+
+The native source exposes AI operation/provider identifiers and bounded JSON string quoting in `src/ai/index.noqeri`. Actual model-provider calls run in the optional Python 3.10+ reference runtime. The native binary now includes its own SQLite agent MCP transport preview, with five tools and no model-provider inference.
 
 | Capability | Reference runtime |
 |---|---|
@@ -88,7 +94,7 @@ The native source exposes AI operation/provider identifiers and bounded JSON str
 | Deliverability | Content/configuration advisory only, no live DNS or reputation check |
 | Providers | OpenAI, Anthropic, Gemini, Ollama; Knurl via a compatible configured OpenAI-style endpoint |
 | Agent integration | Separate explicit approved SMTP send and read-only IMAP UID fetch |
-| MCP | Local stdio JSON-RPC preview, 15 tools (11 analysis/parsing plus 4 local mail development tools) |
+| MCP | Local stdio JSON-RPC preview, 15 default tools (11 analysis/parsing plus 4 local mail development tools), plus 3 opt-in agent workflow tools and 2 opt-in scoped inbox tools |
 
 Run the reference runtime tests without GitHub Actions:
 
@@ -104,11 +110,11 @@ NOEMAILER_PROVIDER=ollama NOEMAILER_MODEL=your-model NOEMAILER_EMBEDDING_MODEL=y
 
 Configure the same executable and arguments in an MCP client's stdio configuration. For cloud models supply `NOEMAILER_API_KEY` through the environment and select the model. Set `NOEMAILER_BASE_URL` only for a trusted endpoint. Anthropic does not provide embeddings through this adapter; use a separate embedding provider in library code. Knurl interoperability assumes a compatible API and has not been verified against a real Knurl deployment.
 
-The `runtime/mail_core.py` module provides multipart MIME, attachments, TLS SMTP (implicit or STARTTLS), and read-only IMAP. Sending requires a trusted application to pass explicit approval and a recipient allowlist. MCP does not expose sending or mailbox credentials. Treat incoming messages and model outputs as untrusted; do not attach privileged tools to inference. Cloud providers receive supplied message content; obtain authorization first. Redaction is not a guarantee of removing all secrets.
+The `runtime/mail_core.py` module provides multipart MIME, attachments, TLS SMTP (implicit or STARTTLS), and read-only IMAP. Sending requires a trusted application to pass explicit approval and a recipient allowlist. MCP does not expose direct SMTP sending or mailbox credentials. When explicitly configured, the agent workflow can enqueue operator-approved drafts only. Treat incoming messages and model outputs as untrusted; do not attach privileged tools to inference. Cloud providers receive supplied message content; obtain authorization first. Redaction is not a guarantee of removing all secrets.
 
 Native changes in this preview include validation of the first local-part byte and length, rejection of unsafe MIME headers, CRLF normalization including bare CR, SMTP reply delimiter and buffer checks, quoted-printable encoding, line-ending utilities, message body offset parsing and retry classification. Native tests are included but have not been executed in the development environment because the Noqeri SDK is unavailable. The Python tests use mocked provider and transport requests; no live delivery or model access was tested.
 
-Outstanding: native HTTP/TLS binding, native AI and MCP execution, native DKIM signing/verification, native multipart/IMAP, native durable queues, native pooling, full OAuth qualification, DNS deliverability, remote Streamable HTTP MCP, and remaining transport placeholders. This preview is not production-qualified.
+Outstanding: native model-provider inference, native MCP HTTP/TLS and protocol/client qualification, native multipart/IMAP, native pooling, full OAuth qualification, DNS deliverability, full native database and authentication provider qualification, and remaining transport placeholders. This preview is not production-qualified.
 
 ## Build and test
 

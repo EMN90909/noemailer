@@ -3,8 +3,14 @@
 from contextlib import contextmanager
 import time
 import uuid
-from delivery_queue import DeliveryQueue, SCHEMA
-from smtp_transport import Message
+if __package__:
+    from .delivery_queue import DeliveryQueue, SCHEMA
+else:
+    from delivery_queue import DeliveryQueue, SCHEMA
+if __package__:
+    from .smtp_transport import Message
+else:
+    from smtp_transport import Message
 
 class Connection:
     def __init__(self, db):

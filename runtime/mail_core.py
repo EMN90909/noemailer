@@ -4,7 +4,10 @@ import imaplib, smtplib, ssl, re
 from email.message import EmailMessage
 from email import policy
 from email.utils import formatdate, make_msgid
-from noemailer_ai import parse_mime, MAX
+if __package__:
+    from .noemailer_ai import parse_mime, MAX
+else:
+    from noemailer_ai import parse_mime, MAX
 
 MAILBOX=re.compile(r'[A-Za-z0-9.!#$%&\'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}')
 

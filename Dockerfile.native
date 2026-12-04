@@ -1,0 +1,12 @@
+# Build build/noemailer with scripts/build-service.sh loom or noqeri first.
+# Binary must match the Linux image architecture and compatible libc.
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3 libsqlite3-0 libpq5 \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 noemailer \
+    && useradd --uid 10001 --gid 10001 --no-create-home noemailer \
+    && install -d -o 10001 -g 10001 -m 0700 /data
+COPY --chmod=0755 build/noemailer /usr/local/bin/noemailer
+USER 10001:10001
+ENTRYPOINT ["noemailer"]
+CMD ["status","/data/native.sqlite"]

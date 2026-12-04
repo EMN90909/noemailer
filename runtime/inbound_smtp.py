@@ -7,7 +7,10 @@ import sqlite3
 import os
 import time
 import uuid
-from smtp_transport import mailbox
+if __package__:
+    from .smtp_transport import mailbox
+else:
+    from smtp_transport import mailbox
 
 class Inbox:
     def __init__(self, path, max_bytes=512*1024*1024, max_messages=10000):

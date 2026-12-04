@@ -14,7 +14,7 @@ tmp=$(mktemp -d "$(pwd)/build/service.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 packages="openssl sqlite3"
-providers="native/service.c native/inbound.c native/mail_auth.c native/dmarc.c native/net.c native/queue.c native/dkim.c native/dkim_abi.c"
+providers="native/service.c native/mcp.c native/inbound.c native/mail_auth.c native/dmarc.c native/net.c native/queue.c native/dkim.c native/dkim_abi.c"
 defs="-DNOEMAILER_LIBRARY"
 if [ "$profile" = full ]; then
   packages="$packages libpq"

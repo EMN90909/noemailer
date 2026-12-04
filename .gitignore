@@ -9,3 +9,8 @@ build/
 __pycache__/
 *.py[cod]
 .env
+.env
+.env.*
+!.env.example
+*.egg-info/
+dist/

@@ -46,7 +46,7 @@ Run `python3 runtime/noemailer_ai.py` over stdio. Optional NOEMAILER_QUEUE_PATH 
 - queue_status — read-only aggregate state counts.
 - mail_capabilities — feature and limitation discovery.
 
-MCP cannot enqueue, send, read inbox contents, alter queue state, read private keys, or accept arbitrary paths. No inbound email is passed to AI automatically. Remote Streamable HTTP and native MCP execution remain outstanding.
+By default MCP cannot enqueue, send, read inbox contents, alter queue state, read private keys, or accept arbitrary paths. The opt-in [agent workflow](AGENT_WORKFLOW.md) can enqueue an immutable operator-approved draft using the reference SQLite queue. No inbound email is passed to AI automatically. Authenticated Streamable HTTP is available via runtime/mcp_http.py; native MCP execution remains outstanding.
 
 ## Testing
 
