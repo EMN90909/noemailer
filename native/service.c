@@ -87,6 +87,9 @@ static int wire(const unsigned char *p,size_t n){
  }
  return separator;
 }
+int noemailerNativeMailbox(const char *s){return s&&mailbox((const unsigned char*)s,strlen(s));}
+int noemailerNativeWire(const unsigned char *p,size_t n){return wire(p,n);}
+extern int noemailerMcpRun(int,char**,volatile sig_atomic_t*);
 static int write_all(uintptr_t h,const void *p,size_t n){size_t off=0;while(off<n){ptrdiff_t k=noemailerNetWrite(h,(unsigned char*)p+off,n-off);if(k<=0||(size_t)k>n-off)return 0;off+=(size_t)k;}return 1;}
 static int command(uintptr_t h,const char *s){return write_all(h,s,strlen(s));}
 typedef struct {unsigned char buf[4096];size_t pos,end;} ReplyReader;
@@ -181,6 +184,7 @@ static int number(const char *s,int min,int max){char *e=NULL;long n=strtol(s,&e
 extern int noemailerInboundRun(const char*,const char*,const char*,const char*,const char*,const char*,int,int);
 extern int noemailerAuthAvailable(void);
 static int run(void){
+ if(argc_>=2&&(!strcmp(argv_[1],"mcp-stdio")||!strcmp(argv_[1],"mcp-http")||!strcmp(argv_[1],"mcp-operator")))return noemailerMcpRun(argc_,argv_,&stopping);
  if(argc_==9&&!strcmp(argv_[1],"inbound")){
   int submission=!strcmp(argv_[8],"submission");if(!submission&&strcmp(argv_[8],"mx"))return 2;
   int auth=getenv("NOEMAILER_CHECK_AUTH")&&strcmp(getenv("NOEMAILER_CHECK_AUTH"),"0");
@@ -201,7 +205,7 @@ static int run(void){
   int port=number(argv_[4],1,65535),n=number(argv_[6],1,16),implicit=!strcmp(argv_[5],"implicit");if(port<0||n<0||(!implicit&&strcmp(argv_[5],"starttls")))return 2;
   const char *u=getenv("SMTP_USER"),*p=getenv("SMTP_PASSWORD");if((u&&*u)!=(p&&*p))return 2;if(u&&!*u)u=NULL;
   Worker w={argv_[2],{argv_[3],u,p,(unsigned)port,implicit}};pthread_t threads[16];int i=0;for(;i<n;i++)if(pthread_create(&threads[i],NULL,worker,&w)){atomic_store(&failed,1);break;}for(int j=0;j<i;j++)pthread_join(threads[j],NULL);return atomic_load(&failed)?1:0;}
- fprintf(stderr,"usage: noemailer enqueue DB FROM TO < message.eml | status DB | worker DB HOST PORT starttls|implicit WORKERS(1-16) | recover DB ALL-WORKERS-STOPPED\n");return 2;
+ fprintf(stderr,"usage: noemailer enqueue DB FROM TO < message.eml | status DB | worker DB HOST PORT starttls|implicit WORKERS(1-16) | recover DB ALL-WORKERS-STOPPED | mcp-stdio DB | mcp-http DB PORT | mcp-operator DB review|approve|reject ID [DIGEST]\n");return 2;
 }
 int noemailerServiceRun(void){called=1;service_status=run();return service_status;}
 #ifndef NOEMAILER_STANDALONE

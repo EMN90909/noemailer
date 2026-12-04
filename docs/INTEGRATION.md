@@ -49,7 +49,7 @@ Alternatively use ./scripts/build-service.sh noqeri or standalone (C diagnostic 
     docker build -f Dockerfile.native -t noemailer-native .
     docker run --rm -v noemailer-native-data:/data noemailer-native
 
-Refer to NATIVE_QUALIFICATION.md for build profile limitations. This image does not run Python, REST or MCP. Do not share the database with the Python image. External programs can call the native CLI as a subprocess in trusted deployments or use configured native inbound SMTP; the latter is a sink, not an outbound relay.
+Refer to NATIVE_QUALIFICATION.md for build profile limitations. This image does not run Python or REST. Native MCP is available as mcp-stdio and loopback mcp-http commands; see NATIVE_MCP.md. Do not share the database with the Python image. External programs can call the native CLI as a subprocess in trusted deployments or use configured native inbound SMTP; the latter is a sink, not an outbound relay.
 
 ## Versioned HTTP API
 

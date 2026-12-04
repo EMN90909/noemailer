@@ -75,11 +75,11 @@ The optional reference runtime also provides RSA-SHA256 DKIM signing, an async l
 
 ## Run NoeMailer from Python, Docker or Noqeri
 
-Install the reference runtime from this checkout with `python3 -m pip install .`, then run `noemailer-py api`, `noemailer-py mcp`, or `noemailer-py service`. A Docker Compose deployment and a separate native executable image are provided. External languages can use the versioned HTTP API, MCP, or standard SMTP. See [deployment and language integration](docs/INTEGRATION.md). REST and MCP are reference-runtime features, not native Noqeri executable features.
+Install the reference runtime from this checkout with `python3 -m pip install .`, then run `noemailer-py api`, `noemailer-py mcp`, or `noemailer-py service`. A Docker Compose deployment and a separate native executable image are provided. External languages can use the versioned HTTP API, MCP, or standard SMTP. See [deployment and language integration](docs/INTEGRATION.md). REST remains a reference-runtime feature; the native executable includes a separate five-tool MCP surface. See [native MCP](docs/NATIVE_MCP.md).
 
 ## AI and MCP preview
 
-The optional MCP agent workflow adds durable drafts, operator-only approval, atomic idempotent submission and per-recipient queue status. It is disabled by default and uses a dedicated reference SQLite queue. See [AI-native agent workflow](docs/AGENT_WORKFLOW.md). A separate opt-in scoped inbound inbox adds read-only metadata and plain-text access. Native single-binary MCP and agent workflow support remain outstanding.
+The optional MCP agent workflow adds durable drafts, operator-only approval, atomic idempotent submission and per-recipient queue status. It is disabled by default and uses a dedicated reference SQLite queue. See [AI-native agent workflow](docs/AGENT_WORKFLOW.md). A separate opt-in scoped inbound inbox adds read-only metadata and plain-text access. Native single-binary MCP and SQLite agent workflow source is now included; compiler, transport and interoperability qualification remain pending.
 
 The native source exposes AI operation/provider identifiers and bounded JSON string quoting in `src/ai/index.noqeri`. Actual provider calls and MCP currently run in the optional Python 3.10+ reference runtime, not inside the Noqeri binary.
 
