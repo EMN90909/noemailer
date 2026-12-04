@@ -32,23 +32,16 @@ int noemailer_dkim_sign(const unsigned char *raw,size_t n,const char *domain,con
  for(p=body;p<end;){const unsigned char *e=crlf(p,end);if(!e||e-p>998)return 0;p=e+2;}
  const unsigned char *be=end;while(be-body>=2&&be[-2]==13&&be[-1]==10)be-=2;
  unsigned char digest[32],bh[45];unsigned int dn=0;EVP_MD_CTX *hash=EVP_MD_CTX_new();if(!hash)return 0;
- int ok=EVP_DigestInit_ex(hash,EVP_sha256(),NULL)&&EVP_DigestUpdate(hash,body,(size_t)(be-body))&&EVP_DigestUpdate(hash,"
-",2)&&EVP_DigestFinal_ex(hash,digest,&dn);EVP_MD_CTX_free(hash);if(!ok||dn!=32)return 0;EVP_EncodeBlock(bh,digest,32);
+ int ok=EVP_DigestInit_ex(hash,EVP_sha256(),NULL)&&EVP_DigestUpdate(hash,body,(size_t)(be-body))&&EVP_DigestUpdate(hash,"\r\n",2)&&EVP_DigestFinal_ex(hash,digest,&dn);EVP_MD_CTX_free(hash);if(!ok||dn!=32)return 0;EVP_EncodeBlock(bh,digest,32);
  char header[2048],list[256]="";for(int i=0;i<10;i++)if(start[i]){if(*list)strcat(list,":");strcat(list,names[i]);}strcat(list,":from");
- int hn=snprintf(header,sizeof header,"DKIM-Signature: v=1; a=rsa-sha256; c=simple/simple;
- d=%s; s=%s;
- h=%s;
- bh=%s;
- b=",domain,selector,list,bh);if(hn<0||hn>=(int)sizeof header)return 0;
+ int hn=snprintf(header,sizeof header,"DKIM-Signature: v=1; a=rsa-sha256; c=simple/simple;\r\n d=%s; s=%s;\r\n h=%s;\r\n bh=%s;\r\n b=",domain,selector,list,bh);if(hn<0||hn>=(int)sizeof header)return 0;
  EVP_MD_CTX *ctx=EVP_MD_CTX_new();EVP_PKEY_CTX *pk=NULL;unsigned char sig[512],b64[685];size_t sn=sizeof sig;
  ok=ctx&&EVP_DigestSignInit(ctx,&pk,EVP_sha256(),NULL,key)>0&&EVP_PKEY_CTX_set_rsa_padding(pk,RSA_PKCS1_PADDING)>0;
  for(int i=0;ok&&i<10;i++)if(start[i])ok=EVP_DigestSignUpdate(ctx,start[i],sizes[i])>0;
  if(ok)ok=EVP_DigestSignUpdate(ctx,header,(size_t)hn)>0&&EVP_DigestSignFinal(ctx,sig,&sn)>0;
  EVP_MD_CTX_free(ctx);if(!ok)return 0;int bn=EVP_EncodeBlock(b64,sig,(int)sn);
- return fwrite(header,1,(size_t)hn,out)==(size_t)hn&&fwrite(b64,1,(size_t)bn,out)==(size_t)bn&&fwrite("
-",1,2,out)==2&&fwrite(raw,1,n,out)==n&&fflush(out)==0;
+ return fwrite(header,1,(size_t)hn,out)==(size_t)hn&&fwrite(b64,1,(size_t)bn,out)==(size_t)bn&&fwrite("\r\n",1,2,out)==2&&fwrite(raw,1,n,out)==n&&fflush(out)==0;
 }
 #ifndef NOEMAILER_LIBRARY
-int main(int argc,char **argv){if(argc!=4){fprintf(stderr,"usage: noemailer-dkim DOMAIN SELECTOR KEY.pem < message.eml > signed.eml
-");return 2;}FILE *f=fopen(argv[3],"rb");if(!f)return 2;EVP_PKEY *key=PEM_read_PrivateKey(f,NULL,NULL,NULL);fclose(f);unsigned char *raw=malloc(LIMIT+1);if(!raw){EVP_PKEY_free(key);return 2;}size_t n=fread(raw,1,LIMIT+1,stdin);int ok=!ferror(stdin)&&noemailer_dkim_sign(raw,n,argv[1],argv[2],key,stdout);free(raw);EVP_PKEY_free(key);return ok?0:1;}
+int main(int argc,char **argv){if(argc!=4){fprintf(stderr,"usage: noemailer-dkim DOMAIN SELECTOR KEY.pem < message.eml > signed.eml\n");return 2;}FILE *f=fopen(argv[3],"rb");if(!f)return 2;EVP_PKEY *key=PEM_read_PrivateKey(f,NULL,NULL,NULL);fclose(f);unsigned char *raw=malloc(LIMIT+1);if(!raw){EVP_PKEY_free(key);return 2;}size_t n=fread(raw,1,LIMIT+1,stdin);int ok=!ferror(stdin)&&noemailer_dkim_sign(raw,n,argv[1],argv[2],key,stdout);free(raw);EVP_PKEY_free(key);return ok?0:1;}
 #endif
