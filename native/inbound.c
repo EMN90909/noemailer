@@ -30,7 +30,7 @@ typedef struct {
  SSL_CTX*ctx;const char*db,*recipient,*user,*password;int submission,check_auth;
  pthread_mutex_t lock;pthread_cond_t idle;unsigned active;Rate rate[2048];
 } Server;
-typedef struct {Server*s;int fd;SSL*ssl;char ip[128];int64_t deadline;} Conn;
+typedef struct {Server*s;int fd;SSL*ssl;char ip[128];int64_t deadline;size_t read_pos,read_end;unsigned char read_buf[4096];} Conn;
 static volatile sig_atomic_t stopped;
 static void halt(int sig){(void)sig;stopped=1;}
 static int64_t millis(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return (int64_t)t.tv_sec*1000+t.tv_nsec/1000000;}
@@ -59,8 +59,13 @@ static int io(Conn*c,unsigned char*p,size_t n,int write){
  else{ssize_t k=write?send(c->fd,p,n,MSG_NOSIGNAL):recv(c->fd,p,n,0);if(k>0)return (int)k;if(!k)return -1;if(errno==EINTR)continue;if(errno!=EAGAIN&&errno!=EWOULDBLOCK)return -1;if(!waitio(c,write?POLLOUT:POLLIN))return -1;}}
 }
 static int say(Conn*c,const char*s){size_t n=strlen(s),i=0;while(i<n){int k=io(c,(unsigned char*)s+i,n-i,1);if(k<=0)return 0;i+=(size_t)k;}return 1;}
+static int next_byte(Conn*c,unsigned char*b){
+ if(c->read_pos==c->read_end){int k=io(c,c->read_buf,sizeof c->read_buf,0);if(k<=0)return 0;c->read_pos=0;c->read_end=(size_t)k;}
+ *b=c->read_buf[c->read_pos++];return 1;
+}
 static int line(Conn*c,unsigned char*p,size_t cap){
- size_t n=0;for(;;){unsigned char b;if(io(c,&b,1,0)!=1)return -1;if(b==13){if(io(c,&b,1,0)!=1||b!=10)return -1;p[n]=0;return (int)n;}if(b==10||b==0||b>127||n+1>=cap)return -1;p[n++]=b;}
+ if(millis()>=c->deadline)return -1;
+ size_t n=0;for(;;){unsigned char b;if(!next_byte(c,&b))return -1;if(b==13){if(!next_byte(c,&b)||b!=10)return -1;p[n]=0;return (int)n;}if(b==10||b==0||b>127||n+1>=cap)return -1;p[n++]=b;}
 }
 static int upgrade(Conn*c){
  c->ssl=SSL_new(c->s->ctx);if(!c->ssl||!SSL_set_fd(c->ssl,c->fd))return 0;
@@ -96,7 +101,7 @@ static void *session(void*arg){
    else if(!c->ssl)response="250-noemailer\r\n250-SIZE 2097152\r\n250 STARTTLS\r\n";
    else if(s->submission)response="250-noemailer\r\n250-SIZE 2097152\r\n250 AUTH PLAIN\r\n";
    else response="250-noemailer\r\n250 SIZE 2097152\r\n";}}
-  else if(!strcasecmp(verb,"STARTTLS")){if(!greeted||c->ssl||*arg_||mail){response="503 bad sequence\r\n";}else{if(!say(c,"220 begin TLS\r\n"))break;c->deadline=millis()+15000;if(!upgrade(c))break;greeted=mail=rcpt=authed=0;*helo=0;continue;}}
+  else if(!strcasecmp(verb,"STARTTLS")){if(!greeted||c->ssl||*arg_||mail){response="503 bad sequence\r\n";}else{if(c->read_pos!=c->read_end){say(c,"554 unexpected plaintext after STARTTLS\r\n");break;}if(!say(c,"220 begin TLS\r\n"))break;c->deadline=millis()+15000;if(!upgrade(c))break;greeted=mail=rcpt=authed=0;*helo=0;continue;}}
   else if(!strcasecmp(verb,"AUTH")){if(!s->submission||!greeted||!c->ssl||mail||authed)response="503 AUTH unavailable\r\n";else if(authenticate(s,arg_)){authed=1;response="235 authenticated\r\n";}else{response="535 authentication failed\r\n";if(++failures>=3){say(c,response);break;}}}
   else if(!strcasecmp(verb,"RSET")){mail=rcpt=0;response="250 reset\r\n";}
   else if(!greeted)response="503 HELO first\r\n";

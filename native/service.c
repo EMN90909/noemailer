@@ -78,9 +78,14 @@ static int wire(const unsigned char *p,size_t n){
 }
 static int write_all(uintptr_t h,const void *p,size_t n){size_t off=0;while(off<n){ptrdiff_t k=noemailerNetWrite(h,(unsigned char*)p+off,n-off);if(k<=0||(size_t)k>n-off)return 0;off+=(size_t)k;}return 1;}
 static int command(uintptr_t h,const char *s){return write_all(h,s,strlen(s));}
-static int reply(uintptr_t h,int *tls,int *auth){
+typedef struct {unsigned char buf[4096];size_t pos,end;} ReplyReader;
+static int reply_byte(uintptr_t h,ReplyReader*r,unsigned char*c){
+ if(r->pos==r->end){ptrdiff_t n=noemailerNetRead(h,r->buf,sizeof r->buf);if(n<=0||(size_t)n>sizeof r->buf)return 0;r->pos=0;r->end=(size_t)n;}
+ *c=r->buf[r->pos++];return 1;
+}
+static int reply(uintptr_t h,ReplyReader*r,int *tls,int *auth){
  int first=0;for(int i=0;i<64;i++){char line[513];size_t n=0;
-  for(;;){unsigned char c;if(noemailerNetRead(h,&c,1)!=1)return -1;if(c==13){if(noemailerNetRead(h,&c,1)!=1||c!=10)return -1;break;}if(c==10||c==0||n>=510)return -1;line[n++]=(char)c;}
+  for(;;){unsigned char c;if(!reply_byte(h,r,&c))return -1;if(c==13){if(!reply_byte(h,r,&c)||c!=10)return -1;break;}if(c==10||c==0||n>=510)return -1;line[n++]=(char)c;}
   line[n]=0;if(n<3||!isdigit((unsigned char)line[0])||!isdigit((unsigned char)line[1])||!isdigit((unsigned char)line[2]))return -1;
   int code=(line[0]-'0')*100+(line[1]-'0')*10+line[2]-'0';if(!i)first=code;if(code!=first)return -1;
   if(n>3){if(line[3]!=' '&&line[3]!='-')return -1;if(i&&tls&&!strcasecmp(line+4,"STARTTLS"))*tls=1;
@@ -93,28 +98,39 @@ static int disposition(int code){return code>=500&&code<600?3:0;}
 static int deliver(const Config *c,const unsigned char *from,size_t fn,const unsigned char *to,size_t tn,const unsigned char *raw,size_t n,int *code){
  *code=-1;if(!mailbox(from,fn)||!mailbox(to,tn)||!wire(raw,n))return 3;
  intptr_t session=noemailerNetConnect((const unsigned char*)c->host,strlen(c->host),c->port,10000);if(session<0)return 0;
- uintptr_t h=(uintptr_t)session;int state=0,tls=0,auth=0;
+ uintptr_t h=(uintptr_t)session;int state=0,tls=0,auth=0;ReplyReader reader={0};
  if(c->implicit&&(!noemailerNetStartTLS(h,(const unsigned char*)c->host,strlen(c->host))||!noemailerNetVerified(h)))goto done;
- *code=reply(h,NULL,NULL);if(*code!=220)goto reject;
+ *code=reply(h,&reader,NULL,NULL);if(*code!=220)goto reject;
  if(!command(h,"EHLO localhost\r\n"))goto done;
- *code=reply(h,&tls,&auth);if(*code!=250)goto reject;
- if(!c->implicit){if(!tls){state=3;goto done;}if(!command(h,"STARTTLS\r\n"))goto done;*code=reply(h,NULL,NULL);if(*code!=220)goto reject;
+ *code=reply(h,&reader,&tls,&auth);if(*code!=250)goto reject;
+ if(!c->implicit){if(!tls){state=3;goto done;}if(!command(h,"STARTTLS\r\n"))goto done;*code=reply(h,&reader,NULL,NULL);if(*code!=220)goto reject;
+  if(reader.pos!=reader.end)goto done; /* Never carry plaintext into TLS. */
   if(!noemailerNetStartTLS(h,(const unsigned char*)c->host,strlen(c->host))||!noemailerNetVerified(h))goto done;
-  auth=0;if(!command(h,"EHLO localhost\r\n"))goto done;*code=reply(h,NULL,&auth);if(*code!=250)goto reject;}
+  auth=0;if(!command(h,"EHLO localhost\r\n"))goto done;*code=reply(h,&reader,NULL,&auth);if(*code!=250)goto reject;}
  if(c->user){unsigned char secret[512]={0},encoded[685];char line[720];size_t u=strlen(c->user),p=strlen(c->password);
   if(!auth||u+p+2>sizeof secret){state=3;goto done;}memcpy(secret+1,c->user,u);memcpy(secret+u+2,c->password,p);int k=EVP_EncodeBlock(encoded,secret,(int)(u+p+2));
   int z=snprintf(line,sizeof line,"AUTH PLAIN %.*s\r\n",k,encoded);OPENSSL_cleanse(secret,sizeof secret);OPENSSL_cleanse(encoded,sizeof encoded);
   int ok=z>0&&z<(int)sizeof line&&write_all(h,line,(size_t)z);OPENSSL_cleanse(line,sizeof line);if(!ok)goto done;
-  *code=reply(h,NULL,NULL);if(*code!=235)goto reject;}
- char line[300];snprintf(line,sizeof line,"MAIL FROM:<%.*s>\r\n",(int)fn,from);if(!command(h,line))goto done;*code=reply(h,NULL,NULL);if(*code!=250)goto reject;
- snprintf(line,sizeof line,"RCPT TO:<%.*s>\r\n",(int)tn,to);if(!command(h,line))goto done;*code=reply(h,NULL,NULL);if(*code!=250&&*code!=251&&*code!=252)goto reject;
+  *code=reply(h,&reader,NULL,NULL);if(*code!=235)goto reject;}
+ char line[300];snprintf(line,sizeof line,"MAIL FROM:<%.*s>\r\n",(int)fn,from);if(!command(h,line))goto done;*code=reply(h,&reader,NULL,NULL);if(*code!=250)goto reject;
+ snprintf(line,sizeof line,"RCPT TO:<%.*s>\r\n",(int)tn,to);if(!command(h,line))goto done;*code=reply(h,&reader,NULL,NULL);if(*code!=250&&*code!=251&&*code!=252)goto reject;
  if(!command(h,"DATA\r\n"))goto done;
- *code=reply(h,NULL,NULL);if(*code!=354)goto reject;
+ *code=reply(h,&reader,NULL,NULL);if(*code!=354)goto reject;
  /* Preserve the signed bytes, adding SMTP transparency only on the wire. */
- for(size_t off=0;off<n;){size_t end=off;while(end<n&&raw[end]!=10)end++;if(raw[off]=='.'&&!command(h,"."))goto done;if(end==n||!write_all(h,raw+off,end-off+1))goto done;off=end+1;}
+ unsigned char chunk[16384];size_t used=0;
+ for(size_t off=0;off<n;){
+  size_t end=off;while(end<n&&raw[end]!=10)end++;
+  if(end==n)goto done;
+  size_t len=end-off+1,extra=raw[off]=='.';
+  if(len+extra>sizeof chunk)goto done;
+  if(used+len+extra>sizeof chunk){if(!write_all(h,chunk,used))goto done;used=0;}
+  if(extra)chunk[used++]='.';
+  memcpy(chunk+used,raw+off,len);used+=len;off=end+1;
+ }
+ if(used&&!write_all(h,chunk,used))goto done;
  state=4; /* The terminator may be accepted even if its reply is lost. */
  if(!command(h,".\r\n"))goto done;
- *code=reply(h,NULL,NULL);if(*code==250)state=2;else if(*code>=400&&*code<600)state=disposition(*code);
+ *code=reply(h,&reader,NULL,NULL);if(*code==250)state=2;else if(*code>=400&&*code<600)state=disposition(*code);
  if(state==2)command(h,"QUIT\r\n");
  goto done;
 reject:state=disposition(*code);

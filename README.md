@@ -52,6 +52,10 @@ The optional runtime now includes `runtime/smtp_transport.py`: verified TLS, SMT
 
 The Python-free service build uses a Noqeri entry point and native C11 providers for outbound SMTP, DKIM signing, local-recipient inbound STARTTLS/AUTH, SQLite and libpq PostgreSQL queues. An opt-in NoeSQL metadata/spool adapter and optional SPF/DKIM verification plus DMARC discovery are available. See [native qualification and backend setup](docs/NATIVE_QUALIFICATION.md). Run `./scripts/build-service.sh noqeri` with a compatible compiler or `./scripts/qualify-components.sh` for isolated component tests. Full Noqeri executable qualification, live PostgreSQL/NoeSQL integration, authentication provider builds and public MX certification are pending.
 
+### Native hot-path improvements
+
+The native SQLite queue maintains transactional retained-row and MIME-byte counters instead of scanning every retained message on enqueue. Existing queues are initialized atomically on first open; keep the database backed up before upgrading. SMTP receive and reply parsing use bounded 4 KiB read buffers, with a fail-closed STARTTLS boundary, and native outbound DATA uses a bounded 16 KiB write buffer. No new runtime dependencies are introduced. The existing SMTP acceptance/uncertain-delivery rules and durable WAL settings are unchanged. These source changes require native qualification and controlled before/after benchmarks before claiming measured throughput improvements.
+
 ## Mail service and concurrency
 
 The optional reference runtime also provides RSA-SHA256 DKIM signing, an async local-recipient SMTP sink, SQLite WAL delivery queues with per-recipient jobs, bounded worker pools and a service CLI. See [mail service setup](docs/MAIL_SERVICE.md). The reference service remains available for compatibility; see the native service preview above. The service is not production-qualified.

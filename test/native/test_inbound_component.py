@@ -15,6 +15,26 @@ with tempfile.TemporaryDirectory() as tmp:
                 with socket.create_connection(('127.0.0.1',port),timeout=.2):break
             except OSError:time.sleep(.05)
         else:raise AssertionError('not listening')
+        # CRLF split across reads, multiple commands in a single read, and
+        # plaintext after STARTTLS must never be accepted as a TLS command.
+        with socket.create_connection(('127.0.0.1',port),timeout=5) as sock:
+            with sock.makefile('rb') as stream:
+                assert stream.readline().startswith(b'220')
+                sock.sendall(b'EHLO localhost\r')
+                sock.sendall(b'\nNOOP\r\n')
+                assert stream.readline().startswith(b'250-')
+                assert stream.readline().startswith(b'250-')
+                assert stream.readline().startswith(b'250 ')
+                assert stream.readline().startswith(b'250 ')
+                sock.sendall(b'STARTTLS\r\nNOOP\r\n')
+                result=stream.readline()
+                assert result.startswith((b'554',b'220')),result
+                if result.startswith(b'220'):
+                    # If the read ended exactly at STARTTLS, OpenSSL must
+                    # reject the following plaintext rather than process it.
+                    assert stream.readline()==b''
+                else:
+                    assert stream.readline()==b''
         with smtplib.SMTP('127.0.0.1',port,timeout=5) as c:
             c.ehlo();assert c.has_extn('starttls') and not c.has_extn('auth');assert c.mail('sender@example.test')[0]==530
             c.starttls(context=ctx);c.ehlo();assert c.has_extn('auth');assert c.docmd('AUTH','PLAIN AAAA')[0]==535
