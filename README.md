@@ -34,6 +34,12 @@ src/
 
 `services.nqon` is the Noqeri Object Notation conversion of Nodemailer's provider-service dataset. `project.nqon` is the canonical project manifest, and `src/nodemailer.noqeri` is the executable/library entry point. `test/` and `examples/` use Noqeri source as well.
 
+## Native SMTP executable (experimental)
+
+Extended preview adds a bounded reusable connection pool, LOGIN/XOAUTH2 submission, SMTPUTF8 negotiation and an opt-in IPv4 local-recipient MX listener. Static Loom linking has a separate fail-closed test script; see the native guide for limitations.
+
+A separate Linux/POSIX native SMTP client and TLS local-recipient server are available through `sh scripts/build-native-smtp.sh`. The executable uses C/OpenSSL/SQLite, not Python or Node.js; see [native SMTP guide](docs/NATIVE_SMTP.md) for build, delivery, inbound storage and compiler ABI requirements. This does not replace the older smoke-build entry point or establish production qualification.
+
 ## Implemented today
 
 - `src/mailer/index.noqeri`: conservative ASCII mailbox validation, header-injection rejection and bounded body validation.
