@@ -1,0 +1,12 @@
+**
+!runtime/
+!runtime/**
+!pyproject.toml
+!README.md
+!LICENSE
+!LICENSE-MIT
+!LICENSE-APACHE
+!build/
+!build/noemailer
+**/__pycache__/
+**/*.pyc

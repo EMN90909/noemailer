@@ -73,6 +73,10 @@ The native SQLite queue maintains transactional retained-row and MIME-byte count
 
 The optional reference runtime also provides RSA-SHA256 DKIM signing, an async local-recipient SMTP sink, SQLite WAL delivery queues with per-recipient jobs, bounded worker pools and a service CLI. See [mail service setup](docs/MAIL_SERVICE.md). The reference service remains available for compatibility; see the native service preview above. The service is not production-qualified.
 
+## Run NoeMailer from Python, Docker or Noqeri
+
+Install the reference runtime from this checkout with `python3 -m pip install .`, then run `noemailer-py api`, `noemailer-py mcp`, or `noemailer-py service`. A Docker Compose deployment and a separate native executable image are provided. External languages can use the versioned HTTP API, MCP, or standard SMTP. See [deployment and language integration](docs/INTEGRATION.md). REST and MCP are reference-runtime features, not native Noqeri executable features.
+
 ## AI and MCP preview
 
 The optional MCP agent workflow adds durable drafts, operator-only approval, atomic idempotent submission and per-recipient queue status. It is disabled by default and uses a dedicated reference SQLite queue. See [AI-native agent workflow](docs/AGENT_WORKFLOW.md). A separate opt-in scoped inbound inbox adds read-only metadata and plain-text access. Native single-binary MCP and agent workflow support remain outstanding.

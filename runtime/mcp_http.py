@@ -144,9 +144,10 @@ def main():
     p.add_argument("--port",type=int,default=8765)
     p.add_argument("--cert")
     p.add_argument("--key")
+    p.add_argument("--trusted-proxy",action="store_true",help="Private network behind trusted TLS proxy only")
     a=p.parse_args()
-    if bool(a.cert)!=bool(a.key) or (a.host not in ("127.0.0.1","::1","localhost") and not a.cert):
-        p.error("remote bind requires TLS cert and key")
+    if bool(a.cert)!=bool(a.key) or (a.host not in ("127.0.0.1","::1","localhost") and not a.cert and not a.trusted_proxy):
+        p.error("remote bind requires TLS cert and key or explicitly trusted proxy")
     provider=Provider(os.getenv("NOEMAILER_PROVIDER","ollama"),os.getenv("NOEMAILER_MODEL",""),
         os.getenv("NOEMAILER_API_KEY",""),os.getenv("NOEMAILER_BASE_URL",""),os.getenv("NOEMAILER_EMBEDDING_MODEL",""))
     origins={x.strip() for x in os.getenv("NOEMAILER_MCP_ORIGINS","").split(",") if x.strip()}

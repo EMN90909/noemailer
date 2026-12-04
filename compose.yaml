@@ -1,0 +1,68 @@
+x-common: &common
+  image: noemailer-reference:local
+  build:
+    context: .
+  volumes:
+    - queue:/data
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  read_only: true
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,size=32m
+  init: true
+
+x-policy: &policy
+  NOEMAILER_AGENT_QUEUE_PATH: /data/queue.sqlite
+  NOEMAILER_AGENT_SENDERS: ${NOEMAILER_AGENT_SENDERS:-}
+  NOEMAILER_AGENT_RECIPIENTS: ${NOEMAILER_AGENT_RECIPIENTS:-}
+
+services:
+  init-queue:
+    <<: *common
+    command: ["service", "status", "--db", "/data/queue.sqlite"]
+  api:
+    <<: *common
+    environment:
+      <<: *policy
+      NOEMAILER_API_TOKEN: ${NOEMAILER_API_TOKEN:-}
+    depends_on:
+      init-queue:
+        condition: service_completed_successfully
+    command: ["api","--host","0.0.0.0","--trusted-proxy"]
+    ports:
+      - "127.0.0.1:8780:8780"
+    restart: unless-stopped
+  mcp:
+    <<: *common
+    profiles: ["mcp"]
+    environment:
+      <<: *policy
+      NOEMAILER_MCP_TOKEN: ${NOEMAILER_MCP_TOKEN:-}
+      NOEMAILER_PROVIDER: ${NOEMAILER_PROVIDER:-ollama}
+      NOEMAILER_MODEL: ${NOEMAILER_MODEL:-}
+      NOEMAILER_API_KEY: ${NOEMAILER_AI_PROVIDER_KEY:-}
+      NOEMAILER_BASE_URL: ${NOEMAILER_BASE_URL:-}
+      NOEMAILER_EMBEDDING_MODEL: ${NOEMAILER_EMBEDDING_MODEL:-}
+    depends_on:
+      init-queue:
+        condition: service_completed_successfully
+    command: ["mcp-http","--host","0.0.0.0","--trusted-proxy"]
+    ports:
+      - "127.0.0.1:8765:8765"
+    restart: unless-stopped
+  worker:
+    <<: *common
+    profiles: ["delivery"]
+    environment:
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_ACCESS_TOKEN: ${SMTP_ACCESS_TOKEN:-}
+    depends_on:
+      init-queue:
+        condition: service_completed_successfully
+    command: ["service","worker","--db","/data/queue.sqlite","--host","${SMTP_HOST:-}","--port","${SMTP_PORT:-587}","--mode","${SMTP_MODE:-starttls}","--workers","${SMTP_WORKERS:-4}"]
+    restart: unless-stopped
+volumes:
+  queue:
