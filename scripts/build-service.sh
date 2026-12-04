@@ -17,11 +17,12 @@ case "${1:-noqeri}" in
   *) echo "usage: $0 [noqeri|standalone]" >&2; exit 2 ;;
 esac
 static=
-if [ "${NOEMAILER_STATIC:-0}" = 1 ]; then static=-static; fi
+linkopts=
+if [ "${NOEMAILER_STATIC:-0}" = 1 ]; then static=-static; linkopts=--static; fi
 authflags=
 authlibs=
 if [ "${NOEMAILER_MAIL_AUTH:-0}" = 1 ]; then
   authflags=-DNOEMAILER_MAIL_AUTH
   authlibs='-lspf2 -lopendkim -lresolv'
 fi
-cc -std=c11 -O2 -Wall -Wextra -Werror -pthread $authflags $mode $static -DNOEMAILER_LIBRARY native/service.c native/inbound.c native/mail_auth.c native/dmarc.c native/pg_queue.c native/noesql_queue.c native/net.c native/queue.c native/dkim.c native/dkim_abi.c $entry $(pkg-config --cflags openssl sqlite3 libpq) $(pkg-config --static --libs openssl sqlite3 libpq) $authlibs -lresolv -o build/noemailer
+cc -std=c11 -O2 -Wall -Wextra -Werror -pthread $authflags $mode $static -DNOEMAILER_LIBRARY native/service.c native/inbound.c native/mail_auth.c native/dmarc.c native/pg_queue.c native/noesql_queue.c native/net.c native/queue.c native/dkim.c native/dkim_abi.c $entry $(pkg-config --cflags openssl sqlite3 libpq) $(pkg-config $linkopts --libs openssl sqlite3 libpq) $authlibs -lresolv -o build/noemailer
