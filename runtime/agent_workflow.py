@@ -127,7 +127,7 @@ class AgentStore:
             row = self.get(db,key)
             if row[0] != digest:
                 raise AgentError("digest_mismatch")
-            if row[2] != "draft":
+            if row[2] not in (("draft",) if approve else ("draft","approved")):
                 raise AgentError("invalid_state")
             if approve:
                 authorize(row[1])
