@@ -1,4 +1,14 @@
 extern function noemailerSmtpNativeVersion(): int
 extern function noemailerNetClose(handle: usize): void
-if noemailerSmtpNativeVersion() == 1 { print("SMTP_ABI_OK") }
+extern function noemailerSmtpPoolOpenABI(host: *u8, hostSize: usize, port: u32, timeout: int, mode: int, user: *u8, userSize: usize, secret: *u8, secretSize: usize, auth: int, capacity: u32, maxMessages: u32): usize
+extern function noemailerSmtpPoolCloseABI(pool: usize): void
+let host: [u8; 9] = [108 as u8,111 as u8,99 as u8,97 as u8,108 as u8,104 as u8,111 as u8,115 as u8,116 as u8]
+let dummy: [u8; 1] = [0 as u8]
+let pool: usize = noemailerSmtpPoolOpenABI(&host[0 as usize],9 as usize,587 as u32,1000,0,&dummy[0 as usize],0 as usize,&dummy[0 as usize],0 as usize,0,1 as u32,2 as u32)
+if pool != 0 as usize && noemailerSmtpNativeVersion() == 1 {
+    print("SMTP_ABI_OK")
+} else {
+    print("SMTP_ABI_FAILED")
+}
+noemailerSmtpPoolCloseABI(pool)
 noemailerNetClose(0 as usize)

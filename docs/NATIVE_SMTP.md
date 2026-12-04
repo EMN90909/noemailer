@@ -37,9 +37,7 @@ Compiler integration (compiler from Noqeri PR #156, not the unmodified SDK):
 
     sh scripts/test-native-smtp-abi.sh
 
-The fixture checks scalar external calls and void external codegen through the
-actual object linker. Raw-pointer submission and the pre-existing high-level
-Noqeri slice-based transport still need compiled end-to-end qualification.
+The fixture checks scalar and void external calls and pointer-bearing pool construction through the actual object linker. Actual submission from Noqeri and the pre-existing high-level Noqeri slice-based transport still need compiled end-to-end qualification.
 The native build emits a conventional dynamically linked executable and a
 static package archive, not a verified fully static Loom single binary.
 Native delivery queue commands (one worker claims one job per invocation):

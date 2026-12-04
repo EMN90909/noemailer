@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: EMN90909/Noqeri
-          ref: 86cba0702808ec784dadaf612745e38735188382
+          ref: 49d77d0935ac51acfc788ada11255ac2eeac3690
           path: compiler
       - name: Install native dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential cmake pkg-config libssl-dev libsqlite3-dev openssl binutils
