@@ -2,6 +2,7 @@
 module noemailer.mime_funcs
 
 import "../mailer/index.noqeri"
+import "../qp/index.noqeri"
 
 function mime_append(output: []u8, used: *usize, value: []u8): bool {
     if used == null || used[0] > len(output) || len(value) > len(output) - used[0] { return false }
@@ -22,20 +23,24 @@ export function noemailer_mime_build(from: []u8, to: []u8, subject: []u8, body: 
     let subjectHeader: [u8; 9] = [83 as u8,117 as u8,98 as u8,106 as u8,101 as u8,99 as u8,116 as u8,58 as u8,32 as u8]
     let mimeHeader: [u8; 19] = [77 as u8,73 as u8,77 as u8,69 as u8,45 as u8,86 as u8,101 as u8,114 as u8,115 as u8,105 as u8,111 as u8,110 as u8,58 as u8,32 as u8,49 as u8,46 as u8,48 as u8,13 as u8,10 as u8]
     let contentHeader: [u8; 41] = [67 as u8,111 as u8,110 as u8,116 as u8,101 as u8,110 as u8,116 as u8,45 as u8,84 as u8,121 as u8,112 as u8,101 as u8,58 as u8,32 as u8,116 as u8,101 as u8,120 as u8,116 as u8,47 as u8,112 as u8,108 as u8,97 as u8,105 as u8,110 as u8,59 as u8,32 as u8,99 as u8,104 as u8,97 as u8,114 as u8,115 as u8,101 as u8,116 as u8,61 as u8,117 as u8,116 as u8,102 as u8,45 as u8,56 as u8,13 as u8,10 as u8]
-    let transferHeader: [u8; 35] = [67 as u8,111 as u8,110 as u8,116 as u8,101 as u8,110 as u8,116 as u8,45 as u8,84 as u8,114 as u8,97 as u8,110 as u8,115 as u8,102 as u8,101 as u8,114 as u8,45 as u8,69 as u8,110 as u8,99 as u8,111 as u8,100 as u8,105 as u8,110 as u8,103 as u8,58 as u8,32 as u8,56 as u8,98 as u8,105 as u8,116 as u8,13 as u8,10 as u8,13 as u8,10 as u8]
+    let transferHeader: [u8; 47] = [67 as u8,111 as u8,110 as u8,116 as u8,101 as u8,110 as u8,116 as u8,45 as u8,84 as u8,114 as u8,97 as u8,110 as u8,115 as u8,102 as u8,101 as u8,114 as u8,45 as u8,69 as u8,110 as u8,99 as u8,111 as u8,100 as u8,105 as u8,110 as u8,103 as u8,58 as u8,32 as u8,113 as u8,117 as u8,111 as u8,116 as u8,101 as u8,100 as u8,45 as u8,112 as u8,114 as u8,105 as u8,110 as u8,116 as u8,97 as u8,98 as u8,108 as u8,101 as u8,13 as u8,10 as u8,13 as u8,10 as u8]
     if !mime_append(output, &used, slice(fromHeader)) || !mime_append(output, &used, from) { return -1 as isize }
     let crlf: [u8; 2] = [13 as u8,10 as u8]
     if !mime_append(output, &used, slice(crlf)) || !mime_append(output, &used, slice(toHeader)) || !mime_append(output, &used, to) { return -1 as isize }
     if !mime_append(output, &used, slice(crlf)) || !mime_append(output, &used, slice(subjectHeader)) || !mime_append(output, &used, subject) { return -1 as isize }
     if !mime_append(output, &used, slice(crlf)) || !mime_append(output, &used, slice(mimeHeader)) || !mime_append(output, &used, slice(contentHeader)) || !mime_append(output, &used, slice(transferHeader)) { return -1 as isize }
 
+    let encoded: [u8; 38000]
+    let encodedLength: isize = noemailer_qp_encode(body, slice(encoded))
+    if encodedLength < 0 as isize { return -1 as isize }
+    let wire: []u8 = slice(&encoded[0 as usize], encodedLength as usize)
     let lineStart: bool = true
     let i: usize = 0 as usize
-    while i < len(body) {
-        let c: u8 = body[i]
+    while i < len(wire) {
+        let c: u8 = wire[i]
         if c == 13 as u8 || c == 10 as u8 {
             if !mime_append(output, &used, slice(crlf)) { return -1 as isize }
-            if c == 13 as u8 && i + 1 as usize < len(body) && body[i + 1 as usize] == 10 as u8 { i = i + 1 as usize }
+            if c == 13 as u8 && i + 1 as usize < len(wire) && wire[i + 1 as usize] == 10 as u8 { i = i + 1 as usize }
             lineStart = true
         } else {
             if lineStart && c == 46 as u8 {

@@ -16,3 +16,5 @@ noqeri run test/mime-node/mime.noqeri
 noqeri run test/stream-transport/stream-transport.noqeri
 
 noqeri run test/ai/ai.noqeri
+
+python3 -m unittest discover -s test -p 'test_*.py' -v

@@ -38,11 +38,15 @@ src/
 
 - `src/mailer/index.noqeri`: conservative ASCII mailbox validation, header-injection rejection and bounded body validation.
 - `src/base64/index.noqeri`: Base64 encoding used by SMTP AUTH PLAIN and the tests.
-- `src/mime-funcs/index.noqeri`: bounded plain-text MIME serialization, CRLF normalization and SMTP dot transparency.
+- `src/mime-funcs/index.noqeri`: bounded plain-text MIME serialization with quoted-printable encoding, CRLF normalization and SMTP dot transparency.
 - `src/smtp-transport/index.noqeri`: SMTP transaction source for implicit TLS, EHLO, optional AUTH PLAIN, MAIL FROM, RCPT TO, DATA and QUIT.
 - `src/stream-transport/index.noqeri`: Nodemailer-compatible readable-stream and buffered-message transport module. Its Node.js stream, MIME, logger and callback operations are explicitly declared host ABI functions.
 - `test/mailer/validation.noqeri` and `test/mime-node/mime.noqeri`: executable validation and MIME/Base64 behavior tests.
 - The remaining mirrored files establish source-module boundaries. Their presence and successful type-checking do **not** imply that their feature implementations are complete; the structural smoke tests are not substitutes for behavioral tests.
+
+## SMTP submission reference transport
+
+The optional runtime now includes `runtime/smtp_transport.py`: verified TLS, SMTP password and XOAUTH2 authentication, multipart text/HTML, attachments, inline CID images, To/Cc/Bcc envelopes, per-recipient results, SIZE checks and bounded connection pooling. See [SMTP API](docs/SMTP.md). This is not the native TLS implementation; it does not establish production qualification. The agent approval path remains separate.
 
 ## AI and MCP preview
 
